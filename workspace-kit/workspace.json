@@ -301,6 +301,17 @@
       "pillar": "Windows Desktop Companion",
       "buildCmd": "go build ./...",
       "testCmd": "go test ./..."
+    },
+    {
+      "name": "mw-packages",
+      "github": "A-L-L-A-H/mw-packages",
+      "defaultBranch": "main",
+      "stack": "TypeScript/Bun",
+      "port": null,
+      "profile": "core",
+      "pillar": "Shared Packages & Addon SDKs",
+      "buildCmd": "bun run build",
+      "testCmd": "bun test"
     }
   ]
 }
