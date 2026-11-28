@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.0.0",
   "generatedFrom": "Z:\\repo\\workspace.json",
-  "generatedAt": "2026-11-26T22:25:00Z",
+  "generatedAt": "2026-11-28T06:30:38.667Z",
   "services": {
     "mw-echo": {
       "name": "mw-echo",
@@ -21,7 +21,8 @@
         "observabilityMetrics": "POST /v1/metrics",
         "observabilityLogs": "POST /v1/logs",
         "observabilityServices": "GET /api/observatory/services"
-      }
+      },
+      "kind": "http"
     },
     "mw-rid": {
       "name": "mw-rid",
@@ -37,20 +38,24 @@
         "token": "POST /token",
         "me": "GET /me",
         "revocation": "POST /token/revocation",
-        "health": "GET /health"
-      }
+        "health": "GET /health",
+        "readyz": "GET /readyz"
+      },
+      "runtime": "Cloudflare Workers (Hono + D1) / Node 24",
+      "kind": "http"
     },
     "mw-dock": {
       "name": "mw-dock",
       "profile": "saas",
-      "port": 1811,
+      "port": 3000,
       "stack": "TypeScript/Bun",
-      "healthEndpoint": "http://127.0.0.1:1811/health",
+      "healthEndpoint": "http://127.0.0.1:3000/health",
       "ridDependent": true,
       "endpoints": {
         "health": "GET /health",
         "docs": "GET /api/docs"
-      }
+      },
+      "kind": "http"
     },
     "mw-xv": {
       "name": "mw-xv",
@@ -62,7 +67,8 @@
       "endpoints": {
         "health": "GET /health",
         "board": "GET /api/board"
-      }
+      },
+      "kind": "http"
     },
     "mw-design": {
       "name": "mw-design",
@@ -73,7 +79,8 @@
       "ridDependent": true,
       "endpoints": {
         "health": "GET /health"
-      }
+      },
+      "kind": "http"
     },
     "mw-mylove": {
       "name": "mw-mylove",
@@ -84,7 +91,8 @@
       "ridDependent": true,
       "endpoints": {
         "health": "GET /health"
-      }
+      },
+      "kind": "http"
     },
     "mw-stack": {
       "name": "mw-stack",
@@ -95,7 +103,8 @@
       "ridDependent": true,
       "endpoints": {
         "verify": "bash scripts/verify-fleet.sh"
-      }
+      },
+      "kind": "orchestrator"
     },
     "mw-lab": {
       "name": "mw-lab",
@@ -110,7 +119,8 @@
         "mirror": "POST /api/repos/:owner/:name/mirror",
         "webhooks": "GET /api/webhooks",
         "lfsBatch": "POST /:owner/:repo.git/info/lfs/objects/batch"
-      }
+      },
+      "kind": "http"
     },
     "mw-mission": {
       "name": "mw-mission",
@@ -127,7 +137,8 @@
         "workersLease": "POST /api/workers/lease",
         "crons": "POST /api/crons",
         "dlq": "GET /api/dlq"
-      }
+      },
+      "kind": "http"
     },
     "mw-isp": {
       "name": "mw-isp",
@@ -145,7 +156,8 @@
         "vouchersBatch": "POST /api/isp/vouchers/batch",
         "vouchersRedeem": "POST /api/isp/vouchers/redeem",
         "liveSessions": "GET /api/isp/sessions/live"
-      }
+      },
+      "kind": "http"
     },
     "mw-cp": {
       "name": "mw-cp",
@@ -163,7 +175,8 @@
         "caddyAsk": "GET /paas/caddy/ask",
         "backupPostgres": "POST /paas/backups/postgres",
         "restoreBackup": "POST /paas/backups/restore"
-      }
+      },
+      "kind": "http"
     },
     "mw-corpus": {
       "name": "mw-corpus",
@@ -179,7 +192,8 @@
         "epistemicLayers": "GET /api/epistemic-layers",
         "validateRecord": "POST /api/validate-record",
         "mcp": "POST /api/mcp"
-      }
+      },
+      "kind": "http"
     },
     "mw-nexus": {
       "name": "mw-nexus",
@@ -196,7 +210,8 @@
         "graph": "GET /api/graph",
         "mizanEvaluate": "POST /api/mizan/evaluate",
         "crayonProfile": "GET /api/profiles/crayon"
-      }
+      },
+      "kind": "http"
     },
     "mw-lore": {
       "name": "mw-lore",
@@ -212,7 +227,8 @@
         "worldRules": "GET /api/world-rules",
         "characters": "GET /api/characters",
         "godPromiseValidate": "POST /api/god-promise/validate"
-      }
+      },
+      "kind": "http"
     },
     "mw-studio": {
       "name": "mw-studio",
@@ -223,7 +239,8 @@
       "ridDependent": false,
       "endpoints": {
         "health": "GET /health"
-      }
+      },
+      "kind": "http"
     },
     "mw-rocksoul-gateway": {
       "name": "mw-rocksoul-gateway",
@@ -239,7 +256,8 @@
         "messages": "POST /v1/messages",
         "usage": "GET /v1/usage",
         "localProviders": "GET /v1/local-providers"
-      }
+      },
+      "kind": "http"
     },
     "mw-rocksoul-core": {
       "name": "mw-rocksoul-core",
@@ -255,7 +273,8 @@
         "pcwVerify": "POST /v1/pcw/verify",
         "swarmCheckOverlap": "POST /v1/swarm/check-overlap",
         "evalsG0G6": "POST /v1/evals/g0-g6"
-      }
+      },
+      "kind": "http"
     },
     "mw-rocksoul-mcp": {
       "name": "mw-rocksoul-mcp",
@@ -268,7 +287,8 @@
         "health": "GET /health",
         "tools": "GET /mcp/tools",
         "rpc": "POST /mcp/rpc"
-      }
+      },
+      "kind": "http"
     },
     "mw-rocksoul-sandbox": {
       "name": "mw-rocksoul-sandbox",
@@ -282,7 +302,68 @@
         "createLease": "POST /leases",
         "releaseLease": "DELETE /leases/:id",
         "exec": "POST /exec"
-      }
+      },
+      "kind": "http"
+    },
+    "mw-pocket": {
+      "name": "mw-pocket",
+      "profile": "mobile",
+      "port": null,
+      "stack": "Expo/React Native (TS)",
+      "healthEndpoint": null,
+      "ridDependent": true,
+      "endpoints": {},
+      "kind": "mobile"
+    },
+    "mw-docs": {
+      "name": "mw-docs",
+      "profile": "docs",
+      "port": null,
+      "stack": "Markdown/Cloudflare Pages",
+      "healthEndpoint": null,
+      "ridDependent": false,
+      "endpoints": {},
+      "kind": "docs"
+    },
+    "mw-dx": {
+      "name": "mw-dx",
+      "profile": "dx",
+      "port": null,
+      "stack": "TypeScript/Bun",
+      "healthEndpoint": null,
+      "ridDependent": true,
+      "endpoints": {},
+      "kind": "dx"
+    },
+    "mw-templates": {
+      "name": "mw-templates",
+      "profile": "templates",
+      "port": null,
+      "stack": "Node/YAML",
+      "healthEndpoint": null,
+      "ridDependent": false,
+      "endpoints": {},
+      "kind": "templates"
+    },
+    "mw-ww": {
+      "name": "mw-ww",
+      "profile": "desktop",
+      "port": null,
+      "stack": "Go",
+      "healthEndpoint": null,
+      "ridDependent": false,
+      "endpoints": {},
+      "kind": "desktop"
+    },
+    "mw-rocksoul-cli": {
+      "name": "mw-rocksoul-cli",
+      "profile": "rocksoul",
+      "port": null,
+      "stack": "Go",
+      "healthEndpoint": null,
+      "ridDependent": true,
+      "endpoints": {},
+      "kind": "cli"
     }
   }
 }

@@ -17,6 +17,19 @@ export {
 } from './v1/contracts.js';
 
 export {
+  CAPABILITY_SCHEMA_VERSION,
+  isCapabilityManifest,
+  isAddonCapabilityContract,
+  isPeerServiceStatus,
+  type CapabilitySchemaVersion,
+  type CapabilityKind,
+  type PeerServiceState,
+  type CapabilityManifest,
+  type AddonCapabilityContract,
+  type PeerServiceStatus,
+} from './v1/capabilities.js';
+
+export {
   ContractError,
   toContractErrorEnvelope,
   type ContractErrorCode,
