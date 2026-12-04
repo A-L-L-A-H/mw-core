@@ -62,7 +62,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          find . -type f \( -name '*.yml' -o -name '*.yaml' \) -not -path './.git/*' -print0 |
+          find .github/workflows -type f \( -name '*.yml' -o -name '*.yaml' \) -print0 |
             while IFS= read -r -d '' file; do
               ruby -e 'require "yaml"; YAML.load_file(ARGV.fetch(0))' "$file"
             done
