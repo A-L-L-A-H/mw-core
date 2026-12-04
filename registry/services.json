@@ -317,7 +317,7 @@
     },
     "mw-docs": {
       "name": "mw-docs",
-      "profile": "docs",
+      "profile": "full",
       "port": null,
       "stack": "Markdown/Cloudflare Pages",
       "healthEndpoint": null,
@@ -327,7 +327,7 @@
     },
     "mw-dx": {
       "name": "mw-dx",
-      "profile": "dx",
+      "profile": "studio",
       "port": null,
       "stack": "TypeScript/Bun",
       "healthEndpoint": null,
@@ -337,7 +337,7 @@
     },
     "mw-templates": {
       "name": "mw-templates",
-      "profile": "templates",
+      "profile": "studio",
       "port": null,
       "stack": "Node/YAML",
       "healthEndpoint": null,
@@ -347,7 +347,7 @@
     },
     "mw-ww": {
       "name": "mw-ww",
-      "profile": "desktop",
+      "profile": "mobile",
       "port": null,
       "stack": "Go",
       "healthEndpoint": null,
