@@ -104,11 +104,12 @@ func validateManifest(m *Manifest) error {
 
 func resolveRepoPath(workspaceRoot, repositoryRoot string, r *ManifestRepo) string {
 	if r.Path != "" {
-		cleanPath := filepath.Clean(filepath.FromSlash(r.Path))
-		if vol := filepath.VolumeName(cleanPath); vol != "" {
-			cleanPath = strings.TrimPrefix(cleanPath, vol)
+		cleanPath := strings.ReplaceAll(strings.TrimSpace(r.Path), `\`, "/")
+		cleanPath = strings.TrimLeft(cleanPath, "/")
+		if len(cleanPath) >= 2 && cleanPath[1] == ':' {
+			cleanPath = strings.TrimLeft(cleanPath[2:], "/")
 		}
-		cleanPath = strings.TrimLeft(cleanPath, `/\`)
+		cleanPath = filepath.FromSlash(filepath.Clean(cleanPath))
 		if cleanPath == "" || cleanPath == "." {
 			return filepath.Join(workspaceRoot, r.Name)
 		}

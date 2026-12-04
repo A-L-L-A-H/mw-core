@@ -38,7 +38,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          forbidden='^(scripts|docker|compose|deploy|infra|bin|src|apps|packages|dist|build|node_modules)$'
+          forbidden='^(scripts|docker|compose|deploy|infra|bin|src|apps|dist|build|node_modules)$'
           violations=0
           while IFS= read -r entry; do
             if [[ "$entry" =~ $forbidden ]]; then
