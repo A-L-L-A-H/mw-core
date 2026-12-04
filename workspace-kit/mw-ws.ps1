@@ -8,21 +8,47 @@ param(
     [string]$Filter = '',
 
     [Parameter(ValueFromRemainingArguments = $true)]
-    [string[]]$ExtraArgs = @()
+    [string[]]$ExtraArgs = @(),
+
+    [Parameter()]
+    [string]$WorkspaceRoot = $env:MW_WORKSPACE_ROOT,
+
+    [switch]$Json
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$WorkspaceRoot = $PSScriptRoot
-$ManifestPath = Join-Path $WorkspaceRoot 'workspace.json'
+# Manifest always lives beside this script; repo root is configurable.
+$ManifestPath = Join-Path $PSScriptRoot 'workspace.json'
 
 if (-not (Test-Path -LiteralPath $ManifestPath)) {
     throw "Missing workspace manifest: $ManifestPath"
 }
 
+# Resolve workspace root: explicit param > env var > default (two levels up from workspace-kit).
+if (-not $WorkspaceRoot) {
+    $WorkspaceRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+}
+$WorkspaceRoot = (Resolve-Path -LiteralPath $WorkspaceRoot).Path
+Write-Verbose "WorkspaceRoot = $WorkspaceRoot"
+Write-Verbose "ManifestPath  = $ManifestPath"
+
 $Manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
 $Repos = @($Manifest.repositories)
+
+# Repository locations can be declared with `path` relative to the repository
+# root (Z:\RZ\repository) and optionally `root`. Default: $WorkspaceRoot\<name>.
+$RepositoryRoot = (Resolve-Path (Join-Path $WorkspaceRoot '..\..')).Path
+function Get-RepoDir {
+    param($Repo)
+    $declared = $Repo.PSObject.Properties['path']
+    if ($declared -and $declared.Value) {
+        return (Join-Path $RepositoryRoot $declared.Value)
+    }
+    return (Join-Path $WorkspaceRoot $Repo.name)
+}
+
 if ($Filter) {
     $Repos = @($Repos | Where-Object { $_.name -like "*$Filter*" -or $_.profile -eq $Filter -or $_.stack -like "*$Filter*" })
 }
@@ -30,13 +56,14 @@ if ($Filter) {
 switch ($Command) {
     'status' {
         $rows = foreach ($repo in $Repos) {
-            $repoDir = Join-Path $WorkspaceRoot $repo.name
+            $repoDir = Get-RepoDir $repo
             if (-not (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) {
                 [PSCustomObject]@{
                     Repo    = $repo.name
                     Branch  = 'MISSING'
                     Head    = '-'
                     Dirty   = '-'
+                    Remote  = '-'
                     Profile = $repo.profile
                     Port    = if ($null -ne $repo.port) { $repo.port } else { '-' }
                 }
@@ -48,6 +75,7 @@ switch ($Command) {
                 $branch = (git -C $repoDir symbolic-ref --short HEAD 2>$null)
                 if (-not $branch) { $branch = (git -C $repoDir rev-parse --abbrev-ref HEAD 2>$null) }
                 $head = (git -C $repoDir rev-parse --short HEAD 2>$null)
+                $remote = (git -C $repoDir remote get-url origin 2>$null)
                 $porcelain = @(git -C $repoDir status --porcelain 2>$null | Where-Object { $_ -ne '' })
             } finally {
                 $ErrorActionPreference = $prevEap
@@ -57,16 +85,17 @@ switch ($Command) {
                 Branch  = if ($branch) { $branch } else { 'UNBORN' }
                 Head    = if ($head) { $head } else { 'unborn' }
                 Dirty   = $porcelain.Count
+                Remote  = if ($remote) { $remote } else { '-' }
                 Profile = $repo.profile
                 Port    = if ($null -ne $repo.port) { $repo.port } else { '-' }
             }
         }
-        $rows | Format-Table -AutoSize
+        if ($Json) { $rows | ConvertTo-Json -Depth 4 } else { $rows | Format-Table -AutoSize }
     }
 
     'pull' {
         foreach ($repo in $Repos) {
-            $repoDir = Join-Path $WorkspaceRoot $repo.name
+            $repoDir = Get-RepoDir $repo
             if (-not (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) {
                 Write-Host "[SKIP] $($repo.name) not cloned (run '.\mw-ws.ps1 sync')" -ForegroundColor Yellow
                 continue
@@ -81,7 +110,7 @@ switch ($Command) {
 
     'sync' {
         foreach ($repo in $Repos) {
-            $repoDir = Join-Path $WorkspaceRoot $repo.name
+            $repoDir = Get-RepoDir $repo
             if (Test-Path -LiteralPath (Join-Path $repoDir '.git')) {
                 Write-Host "[OK]   $($repo.name) already present" -ForegroundColor Green
                 continue
@@ -98,7 +127,7 @@ switch ($Command) {
     'test' {
         $failed = @()
         foreach ($repo in $Repos) {
-            $repoDir = Join-Path $WorkspaceRoot $repo.name
+            $repoDir = Get-RepoDir $repo
             if (-not (Test-Path -LiteralPath $repoDir)) {
                 Write-Host "[SKIP] $($repo.name) not cloned" -ForegroundColor Yellow
                 continue
@@ -197,7 +226,7 @@ switch ($Command) {
     'doctor' {
         Write-Host '=== Repositories ===' -ForegroundColor Cyan
         $repoRows = foreach ($repo in $Repos) {
-            $repoDir = Join-Path $WorkspaceRoot $repo.name
+            $repoDir = Get-RepoDir $repo
             if (-not (Test-Path -LiteralPath $repoDir)) {
                 [PSCustomObject]@{
                     Repo   = $repo.name
