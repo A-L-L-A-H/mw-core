@@ -55,42 +55,80 @@ if ($Filter) {
 
 switch ($Command) {
     'status' {
-        $rows = foreach ($repo in $Repos) {
-            $repoDir = Get-RepoDir $repo
-            if (-not (Test-Path -LiteralPath (Join-Path $repoDir '.git'))) {
-                [PSCustomObject]@{
-                    Repo    = $repo.name
-                    Branch  = 'MISSING'
-                    Head    = '-'
-                    Dirty   = '-'
-                    Remote  = '-'
-                    Profile = $repo.profile
-                    Port    = if ($null -ne $repo.port) { $repo.port } else { '-' }
-                }
-                continue
-            }
-            $prevEap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                $branch = (git -C $repoDir symbolic-ref --short HEAD 2>$null)
-                if (-not $branch) { $branch = (git -C $repoDir rev-parse --abbrev-ref HEAD 2>$null) }
-                $head = (git -C $repoDir rev-parse --short HEAD 2>$null)
-                $remote = (git -C $repoDir remote get-url origin 2>$null)
-                $porcelain = @(git -C $repoDir status --porcelain 2>$null | Where-Object { $_ -ne '' })
-            } finally {
-                $ErrorActionPreference = $prevEap
-            }
-            [PSCustomObject]@{
-                Repo    = $repo.name
-                Branch  = if ($branch) { $branch } else { 'UNBORN' }
-                Head    = if ($head) { $head } else { 'unborn' }
-                Dirty   = $porcelain.Count
-                Remote  = if ($remote) { $remote } else { '-' }
-                Profile = $repo.profile
-                Port    = if ($null -ne $repo.port) { $repo.port } else { '-' }
-            }
+        $statusDir = Join-Path $PSScriptRoot '..\workspace-status'
+        $statusArgs = @('--json', '--manifest', $ManifestPath, '--workspace-root', $WorkspaceRoot)
+
+        $statusBin = $null
+        if ($env:MW_WS_STATUS_BIN) {
+            $statusBin = $env:MW_WS_STATUS_BIN
+        } elseif (Get-Command mw-ws-status -ErrorAction SilentlyContinue) {
+            $statusBin = 'mw-ws-status'
+        } elseif (Test-Path -LiteralPath (Join-Path $statusDir 'mw-ws-status.exe')) {
+            $statusBin = (Join-Path $statusDir 'mw-ws-status.exe')
         }
-        if ($Json) { $rows | ConvertTo-Json -Depth 4 } else { $rows | Format-Table -AutoSize }
+
+        try {
+            if ($statusBin) {
+                $raw = & $statusBin @statusArgs
+            } elseif ((Get-Command go -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath (Join-Path $statusDir 'go.mod'))) {
+                Push-Location $statusDir
+                try {
+                    $raw = & go run ./cmd/mw-ws-status @statusArgs
+                } finally {
+                    Pop-Location
+                }
+            } else {
+                throw 'mw-ws-status binary not found and Go fallback is unavailable.'
+            }
+            if ($LASTEXITCODE -ne 0) {
+                throw "mw-ws-status exited $LASTEXITCODE"
+            }
+
+            $payload = $raw | ConvertFrom-Json
+            $repositoryRows = @($payload.repositories)
+
+            if ($Filter) {
+                $allowedNames = @($Repos | ForEach-Object { [string]$_.name })
+                $repositoryRows = @($repositoryRows | Where-Object { $allowedNames -contains $_.repo })
+            }
+
+            if ($Json) {
+                $legacyRows = foreach ($row in $repositoryRows) {
+                    $dirty = if ($row.status -eq 'missing') { '-' } else { $row.dirtyCount }
+                    $branch = if ($row.status -eq 'missing') { 'MISSING' } else { $row.branch }
+                    $head = if ($row.status -eq 'missing') { '-' } else { $row.head }
+                    $remote = if ($row.status -eq 'missing') { '-' } elseif ($row.remoteUrl) { $row.remoteUrl } else { '-' }
+                    $portProp = $row.PSObject.Properties['port']
+                    $port = if ($portProp -and $portProp.Value -and $portProp.Value -ne 0) { $portProp.Value } else { '-' }
+                    [PSCustomObject]@{
+                        Repo = $row.repo
+                        Branch = $branch
+                        Head = $head
+                        Dirty = $dirty
+                        Remote = $remote
+                        Profile = $row.profile
+                        Port = $port
+                    }
+                }
+                ConvertTo-Json -InputObject @($legacyRows) -Depth 4
+            } else {
+                $tableRows = foreach ($row in $repositoryRows) {
+                    [PSCustomObject]@{
+                        Repo = $row.repo
+                        Profile = $row.profile
+                        Status = $row.status.ToUpperInvariant()
+                        Branch = $row.branch
+                        Head = $row.head
+                        Dirty = $row.dirtyCount
+                        RemoteMatch = $row.remoteMatch
+                        BranchMatch = $row.branchMatch
+                    }
+                }
+                $tableRows | Format-Table -AutoSize
+            }
+        } catch {
+            throw "Failed to run mw-ws-status: $($_.Exception.Message)"
+        }
     }
 
     'pull' {

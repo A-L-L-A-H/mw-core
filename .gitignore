@@ -3,5 +3,6 @@
 .DS_Store
 Thumbs.db
 *.log
+*.exe
 .plan/
 test-results/
