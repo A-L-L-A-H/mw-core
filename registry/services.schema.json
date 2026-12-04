@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://moonwitness.dev/schemas/services.schema.json",
+  "title": "MoonWitness Service Registry",
+  "type": "object",
+  "required": ["schemaVersion", "generatedFrom", "generatedAt", "services"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "generatedFrom": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "services": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "service": {
+      "type": "object",
+      "required": ["name", "profile", "port", "stack", "healthEndpoint", "ridDependent", "kind"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "profile": { "type": "string", "minLength": 1 },
+        "port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 },
+        "stack": { "type": "string", "minLength": 1 },
+        "healthEndpoint": { "type": ["string", "null"], "format": "uri" },
+        "ridDependent": { "type": "boolean" },
+        "kind": {
+          "type": "string",
+          "enum": ["http", "mobile", "docs", "dx", "template", "desktop", "cli", "schema", "orchestrator", "tool"]
+        },
+        "endpoints": { "type": "object", "additionalProperties": { "type": "string" } }
+      },
+      "additionalProperties": true
+    }
+  }
+}
