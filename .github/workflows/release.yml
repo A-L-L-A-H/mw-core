@@ -1,22 +1,133 @@
-name: Release (Data / Config)
+name: Tag Release
 
 "on":
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+env:
+  TAG_NAME: ${{ github.ref_name }}
+  EXPECTED_SHA: ${{ github.sha }}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  validate-and-tag:
-    runs-on: ubuntu-latest
+  validate:
+    name: validate config and workspace-status
+    runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Validate JSON/YAML configs
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify tag resolves to validated commit
+        shell: bash
         run: |
-          find . -name '*.json' -exec python -m json.tool {} \; >/dev/null
-          find . -name '*.yml' -o -name '*.yaml' | xargs -r python -c 'import yaml,sys; [yaml.safe_load(open(f)) for f in sys.argv[1:]]' _
-      - name: Tag pushed
-        run: echo "Tag ${{ github.ref_name }} validated and released"
+          set -euo pipefail
+          tag_commit="$(git rev-parse --verify "refs/tags/${TAG_NAME}^{commit}")"
+          if [ "$tag_commit" != "$EXPECTED_SHA" ]; then
+            echo "::error::Tag moved: expected ${EXPECTED_SHA}, got ${tag_commit}"
+            exit 1
+          fi
+
+      - name: Validate JSON configs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -type f -name '*.json' -not -path './.git/*' -print0 |
+            while IFS= read -r -d '' file; do
+              python3 -m json.tool "$file" >/dev/null
+            done
+
+      - name: Validate YAML configs
+        shell: bash
+        run: |
+          set -euo pipefail
+          find . -type f \( -name '*.yml' -o -name '*.yaml' \) -not -path './.git/*' -print0 |
+            while IFS= read -r -d '' file; do
+              ruby -e 'require "yaml"; YAML.load_file(ARGV.fetch(0))' "$file"
+            done
+
+      - name: Set up Go
+        if: hashFiles('workspace-status/go.mod') != ''
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: workspace-status/go.mod
+          cache-dependency-path: workspace-status/go.sum
+
+      - name: Go test
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go test ./...
+
+      - name: Go vet
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go vet ./...
+
+      - name: Go build
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go build ./cmd/mw-ws-status
+
+  package-and-release:
+    name: package and create GitHub release
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate tag name and tag/SHA consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG_NAME" =~ ^v[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
+            echo "::error::Unsafe tag name: $TAG_NAME"
+            exit 1
+          fi
+          tag_commit="$(git rev-parse --verify "refs/tags/${TAG_NAME}^{commit}")"
+          if [ "$tag_commit" != "$EXPECTED_SHA" ]; then
+            echo "::error::Tag moved: expected ${EXPECTED_SHA}, got ${tag_commit}"
+            exit 1
+          fi
+
+      - name: Create source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$TAG_NAME"
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="mw-core-${tag}/" "$EXPECTED_SHA" -o "dist/mw-core-${tag}.tar.gz"
+          sha256sum "dist/mw-core-${tag}.tar.gz" > "dist/mw-core-${tag}.tar.gz.sha256"
+
+      - name: Create or update GitHub release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$TAG_NAME"
+          if gh release view "$tag" --repo '${{ github.repository }}' >/dev/null 2>&1; then
+            gh release upload "$tag" dist/* --repo '${{ github.repository }}' --clobber
+          else
+            gh release create "$tag" dist/* \
+              --repo '${{ github.repository }}' \
+              --verify-tag \
+              --title "mw-core ${tag}" \
+              --generate-notes
+          fi

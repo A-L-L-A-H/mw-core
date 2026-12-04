@@ -64,6 +64,28 @@ jobs:
           if [ -f registry/services.json ]; then node -e 'JSON.parse(require("fs").readFileSync("registry/services.json","utf8"))'; fi
           if [ -f workspace.json ]; then node -e 'JSON.parse(require("fs").readFileSync("workspace.json","utf8"))'; fi
 
+      - name: Set up Go
+        if: hashFiles('workspace-status/go.mod') != ''
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: workspace-status/go.mod
+          cache-dependency-path: workspace-status/go.sum
+
+      - name: Go test
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go test ./...
+
+      - name: Go vet
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go vet ./...
+
+      - name: Go build
+        if: hashFiles('workspace-status/go.mod') != ''
+        working-directory: workspace-status
+        run: go build ./...
+
   security:
     name: security
     runs-on: ubuntu-24.04
