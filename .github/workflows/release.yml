@@ -4,39 +4,50 @@ name: Tag Release
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: Existing v* tag to package and release
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 env:
-  TAG_NAME: ${{ github.ref_name }}
-  EXPECTED_SHA: ${{ github.sha }}
+  TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ inputs.tag_name }}
   cancel-in-progress: false
 
 jobs:
   validate:
     name: validate config and workspace-status
     runs-on: ubuntu-24.04
+    outputs:
+      expected_sha: ${{ steps.resolve.outputs.expected_sha }}
     steps:
       - name: Checkout validated commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.TAG_NAME }}
           fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
-      - name: Verify tag resolves to validated commit
+      - name: Resolve and verify tag name and target
+        id: resolve
         shell: bash
         run: |
           set -euo pipefail
-          tag_commit="$(git rev-parse --verify "refs/tags/${TAG_NAME}^{commit}")"
-          if [ "$tag_commit" != "$EXPECTED_SHA" ]; then
-            echo "::error::Tag moved: expected ${EXPECTED_SHA}, got ${tag_commit}"
+          if [[ ! "$TAG_NAME" =~ ^v[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
+            echo "::error::Unsafe tag name: $TAG_NAME"
             exit 1
           fi
+          tag_commit="$(git rev-parse --verify "refs/tags/${TAG_NAME}^{commit}")"
+          echo "expected_sha=$tag_commit" >> "$GITHUB_OUTPUT"
+          echo "Tag $TAG_NAME resolves to $tag_commit"
 
       - name: Validate JSON configs
         shell: bash
@@ -86,12 +97,14 @@ jobs:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      EXPECTED_SHA: ${{ needs.validate.outputs.expected_sha }}
     steps:
       - name: Checkout validated commit
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.2.2
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.EXPECTED_SHA }}
           fetch-depth: 0
+          fetch-tags: true
           persist-credentials: false
 
       - name: Validate tag name and tag/SHA consistency
