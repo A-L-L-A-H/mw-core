@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.0.1](https://github.com/A-L-L-A-H/mw-core/compare/v1.0.0...v1.0.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **release:** support manual tag release dispatch ([#7](https://github.com/A-L-L-A-H/mw-core/issues/7)) ([8edc70b](https://github.com/A-L-L-A-H/mw-core/commit/8edc70bb4c60dcb26a9bfc135da4ae861a66705b))
+
+
+### Miscellaneous Chores
+
+* **deps:** bump the actions-major group across 1 directory with 3 updates ([#4](https://github.com/A-L-L-A-H/mw-core/issues/4)) ([4def80a](https://github.com/A-L-L-A-H/mw-core/commit/4def80a161b62eeacdad2b7f9799be64cac217ec))
+
+
+### Releases
+
+* promote dev to main ([#8](https://github.com/A-L-L-A-H/mw-core/issues/8)) ([fca28f0](https://github.com/A-L-L-A-H/mw-core/commit/fca28f0097d817ce3be389a20e4604971431e113))
+
 ## 1.0.0 (2026-12-04)
 
 
