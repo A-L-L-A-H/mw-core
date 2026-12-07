@@ -15,7 +15,7 @@ concurrency:
 jobs:
   release-please:
     name: create or update release PR
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, default]
     permissions:
       contents: write
       pull-requests: write
