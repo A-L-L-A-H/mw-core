@@ -159,25 +159,6 @@
       },
       "kind": "http"
     },
-    "mw-cp": {
-      "name": "mw-cp",
-      "profile": "ops",
-      "port": 3003,
-      "stack": "Go",
-      "healthEndpoint": "http://127.0.0.1:3003/health",
-      "ridDependent": true,
-      "endpoints": {
-        "health": "GET /health",
-        "deploy": "POST /api/deploy",
-        "services": "GET /api/services",
-        "templates": "GET /paas/templates",
-        "quotas": "GET /paas/quotas/",
-        "caddyAsk": "GET /paas/caddy/ask",
-        "backupPostgres": "POST /paas/backups/postgres",
-        "restoreBackup": "POST /paas/backups/restore"
-      },
-      "kind": "http"
-    },
     "mw-corpus": {
       "name": "mw-corpus",
       "profile": "epistemic",
