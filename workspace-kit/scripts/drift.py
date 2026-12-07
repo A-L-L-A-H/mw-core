@@ -17,7 +17,23 @@ import sys
 from pathlib import Path
 
 WS_ROOT = Path(__file__).resolve().parent.parent
-MANIFEST = WS_ROOT / "workspace.json"
+# workspace.json and .github/workflow-templates live in the kit itself,
+# but the checked-out repositories live in the ecosystem root above mw-core.
+KIT_ROOT = WS_ROOT
+
+
+def _find_workspace_root() -> Path:
+    env = os.environ.get("MW_WORKSPACE_ROOT") or os.environ.get("WS_ROOT")
+    if env and (Path(env) / "mw-workspace").is_dir():
+        return Path(env)
+    for parent in KIT_ROOT.parents:
+        if (parent / "mw-workspace").is_dir():
+            return parent
+    return KIT_ROOT
+
+
+WS_ROOT = _find_workspace_root()
+MANIFEST = KIT_ROOT / "workspace.json"
 
 # Repo name -> (source files to scan for the default port literal, port).
 # A repo fails the port check only when NONE of the expected values appear.
@@ -282,7 +298,7 @@ def check_ci_template_security(findings: list[dict]) -> None:
         "ci-expo.yml": ["gitleaks", "npm audit"],
         "ci-data.yml": ["gitleaks"],
     }
-    tpl_root = WS_ROOT / ".github" / "workflow-templates"
+    tpl_root = KIT_ROOT / ".github" / "workflow-templates"
     for filename, required in checks.items():
         path = tpl_root / filename
         if not path.exists():
