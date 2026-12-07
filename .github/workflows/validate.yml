@@ -12,7 +12,7 @@ permissions:
 jobs:
   validate-core-registry:
     name: Validate core registry and D12 boundary
-    runs-on: [self-hosted, Linux, X64, default]
+    runs-on: [self-hosted, linux, X64, default]
     steps:
       - name: Checkout mw-core
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

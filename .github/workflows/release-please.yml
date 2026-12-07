@@ -15,7 +15,7 @@ concurrency:
 jobs:
   release-please:
     name: create or update release PR
-    runs-on: [self-hosted, Linux, X64, default]
+    runs-on: [self-hosted, linux, X64, default]
     permissions:
       contents: write
       pull-requests: write
