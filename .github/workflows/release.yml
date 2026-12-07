@@ -24,7 +24,7 @@ concurrency:
 jobs:
   validate:
     name: validate config and workspace-status
-    runs-on: [self-hosted, linux, x64, default]
+    runs-on: [self-hosted, Linux, X64, default]
     outputs:
       expected_sha: ${{ steps.resolve.outputs.expected_sha }}
     steps:
@@ -92,7 +92,7 @@ jobs:
   package-and-release:
     name: package and create GitHub release
     needs: validate
-    runs-on: [self-hosted, linux, x64, default]
+    runs-on: [self-hosted, Linux, X64, default]
     permissions:
       contents: write
     env:
