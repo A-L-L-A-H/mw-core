@@ -94,15 +94,6 @@
       "pillar": "Sovereign ISP & RADIUS"
     },
     {
-      "name": "mw-cp",
-      "github": "A-L-L-A-H/mw-cp",
-      "defaultBranch": "main",
-      "stack": "Go",
-      "port": 4440,
-      "profile": "ops",
-      "pillar": "Control Plane & PaaS"
-    },
-    {
       "name": "mw-corpus",
       "github": "A-L-L-A-H/mw-corpus",
       "defaultBranch": "main",
