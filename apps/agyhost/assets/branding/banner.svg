@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AGY Host Assistant — hero banner (README top image)
+  ================================================================
+  Canvas: 1200x300 (viewBox 0 0 1200 300)
+  Scales: GitHub renders at ~640px wide; minimum text at 1200px is 20px
+          so it stays legible at 640px (~10.7px).
+  Budget: keep under ~6 KB (this file is ~3.3 KB).
+  Style:  flat navy bg (#141b30), no gradients/filters, only solid
+          fills + strokes. The geometric motif is a deconstructed
+          shield echo in the background (stroke only, 10% opacity).
+  Wordmark: the product name + one-line value prop in Segoe UI /
+            system-ui, light text (#e8eefc primary, #a4b2d4 muted).
+  Windows cue: "for Windows" badge in Win UI blue (#0078d4).
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300"
+     role="img" aria-labelledby="agyBannerTitle agyBannerDesc">
+  <title id="agyBannerTitle">AGY Host Assistant — Local-first host stewardship for Windows</title>
+  <desc id="agyBannerDesc">Hero banner showing the AGY Host Assistant guardian shield, product name, value proposition, a subtle geometric shield-echo motif, and a 'for Windows' badge.</desc>
+
+  <defs>
+    <style><![CDATA[
+      .bg        { fill: #141b30; }
+      .accent    { fill: none; stroke: #9ecbff; stroke-width: 1.5; }
+      .primary   { fill: #e8eefc; font-family: "Segoe UI", system-ui, sans-serif; }
+      .muted     { fill: #a4b2d4; font-family: "Segoe UI", system-ui, sans-serif; }
+      .green     { fill: #7ee2a8; }
+      .win-badge { fill: #0078d4; }
+    ]]></style>
+  </defs>
+
+  <!-- Background -->
+  <rect class="bg" x="0" y="0" width="1200" height="300" rx="16"/>
+
+  <!-- Subtle geometric motif: deconstructed shield echoes -->
+  <g class="accent" opacity="0.1">
+    <path d="M80 260 L80 200 Q160 140 240 200 L240 260"/>
+    <path d="M400 280 L400 220 Q480 160 560 220 L560 280"/>
+    <path d="M720 260 L720 200 Q800 140 880 200 L880 260"/>
+    <path d="M1040 280 L1040 220 Q1120 160 1160 220"/>
+    <line x1="160" y1="200" x2="160" y2="100"/>
+    <line x1="480" y1="220" x2="480" y2="80"/>
+    <line x1="800" y1="200" x2="800" y2="120"/>
+    <line x1="1120" y1="220" x2="1120" y2="60"/>
+  </g>
+
+  <!-- Guardian shield mark (scaled 1.6× from the 64-unit logo) -->
+  <g transform="translate(60, 54) scale(1.6)">
+    <!-- Shield body -->
+    <path d="M32 5 L53 13.5 L53 30.5 C53 41 44.5 49.5 32 55 C19.5 49.5 11 41 11 30.5 L11 13.5 Z"
+          fill="#141b30" stroke="#9ecbff" stroke-width="2.5" stroke-linejoin="round"/>
+    <!-- Crown band -->
+    <g>
+      <clipPath id="bannerClip">
+        <path d="M32 5 L53 13.5 L53 30.5 C53 41 44.5 49.5 32 55 C19.5 49.5 11 41 11 30.5 L11 13.5 Z"/>
+      </clipPath>
+      <rect x="8" y="5" width="48" height="11" fill="#9ecbff" clip-path="url(#bannerClip)"/>
+    </g>
+    <!-- Core ring -->
+    <circle cx="32" cy="33" r="9" fill="none" stroke="#9ecbff" stroke-width="2"/>
+    <!-- Green core -->
+    <circle cx="32" cy="33" r="5.5" fill="#7ee2a8"/>
+  </g>
+
+  <!-- Product name -->
+  <text class="primary" x="220" y="130" font-size="56" font-weight="700" letter-spacing="-0.5px">
+    AGY Host Assistant
+  </text>
+
+  <!-- Value proposition -->
+  <text class="muted" x="220" y="184" font-size="24" font-weight="400">
+    Local-first host stewardship — safe, auditable AI-driven PC care
+  </text>
+
+  <!-- "for Windows" badge -->
+  <g transform="translate(220, 210)">
+    <rect class="win-badge" x="0" y="0" width="140" height="32" rx="6"/>
+    <text x="70" y="22" text-anchor="middle" fill="white"
+          font-family="Segoe UI, system-ui, sans-serif" font-size="14" font-weight="600">
+      for Windows
+    </text>
+  </g>
+
+  <!-- Right-side geometric accent: large shield echo -->
+  <g transform="translate(980, 40)" opacity="0.18">
+    <path d="M32 5 L53 13.5 L53 30.5 C53 41 44.5 49.5 32 55 C19.5 49.5 11 41 11 30.5 L11 13.5 Z"
+          fill="none" stroke="#9ecbff" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="32" cy="33" r="11" fill="none" stroke="#9ecbff" stroke-width="3"/>
+  </g>
+</svg>

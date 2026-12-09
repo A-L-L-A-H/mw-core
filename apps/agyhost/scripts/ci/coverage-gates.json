@@ -1,0 +1,17 @@
+{
+  "modulePath": "github.com/A-L-L-A-H/mw-agyhost",
+  "total": 50,
+  "target": {
+    "total": 75
+  },
+  "packages": {
+    "github.com/A-L-L-A-H/mw-agyhost/internal/security": {
+      "gate": 60,
+      "target": 90
+    },
+    "github.com/A-L-L-A-H/mw-agyhost/internal/update": {
+      "gate": 70,
+      "target": 90
+    }
+  }
+}

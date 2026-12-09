@@ -1,0 +1,44 @@
+name: Auto PR & Auto Merge
+
+on:
+  push:
+    branches-ignore:
+      - main
+    tags-ignore:
+      - "*"
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: auto-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auto-pr-merge:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create PR (if missing), Merge (no review required), & Trigger Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          PR_NUMBER=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // ""')
+          if [ -z "$PR_NUMBER" ]; then
+            PR_URL=$(gh pr create --base main --head "$BRANCH" --fill)
+            PR_NUMBER=$(echo "$PR_URL" | grep -oE '[0-9]+$')
+          fi
+
+          if [ -n "$PR_NUMBER" ]; then
+            if gh pr merge "$PR_NUMBER" --squash --delete-branch; then
+              # GITHUB_TOKEN merges do not fire push workflows automatically, so dispatch release explicitly
+              gh workflow run release.yml --ref main || true
+            else
+              gh pr merge "$PR_NUMBER" --auto --squash --delete-branch
+            fi
+          fi

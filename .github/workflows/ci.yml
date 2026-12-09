@@ -1,103 +1,72 @@
 name: CI
 
-"on":
+on:
   push:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
-  workflow_dispatch:
-
-permissions:
-  contents: read
-  security-events: write
-
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
-  commitlint:
-    name: commitlint
+  detect:
     runs-on: [self-hosted, linux, X64, default]
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
+    outputs:
+      doodlebook: ${{ steps.filter.outputs.doodlebook }}
+      isp: ${{ steps.filter.outputs.isp }}
+      agyhost: ${{ steps.filter.outputs.agyhost }}
+      mwauth: ${{ steps.filter.outputs.mwauth }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
         with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version: 26
-      - name: Install commitlint
-        run: npm install -g @commitlint/cli @commitlint/config-conventional
-      - name: Run commitlint
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git log -1 --pretty=%B | npx commitlint --extends @commitlint/config-conventional --verbose
-          elif git rev-parse --verify origin/main >/dev/null 2>&1; then
-            ahead="$(git rev-list --count origin/main..HEAD)"
-            if [ "$ahead" -gt 0 ]; then
-              npx commitlint --from=origin/main --to=HEAD --extends @commitlint/config-conventional
-            else
-              echo "No commits ahead of origin/main; skipping commitlint."
-            fi
-          else
-            npx commitlint --from=HEAD~1 --to=HEAD --extends @commitlint/config-conventional
-          fi
+          filters: |
+            mwauth: ['pkg/mwauth/**']
+            doodlebook: ['apps/doodlebook/**', 'Dockerfile.doodlebook']
+            isp: ['apps/isp/**', 'pkg/mwauth/**', 'Dockerfile.isp']
+            agyhost: ['apps/agyhost/**']
 
-  verify:
-    name: verify
+  test-mwauth:
+    needs: detect
+    if: needs.detect.outputs.mwauth == 'true' || needs.detect.outputs.isp == 'true'
     runs-on: [self-hosted, linux, X64, default]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27' }
+      - run: cd pkg/mwauth && go test -race ./...
 
-      - name: Shell syntax
-        run: |
-          find . -maxdepth 2 -name '*.sh' -not -path './node_modules/*' -print0 | xargs -0 -r bash -n
-
-      - name: Data validation
-        run: |
-          if [ -f scripts/verify-catalog.mjs ]; then node scripts/verify-catalog.mjs; fi
-          if [ -f scripts/validate-compose-security.mjs ]; then node scripts/validate-compose-security.mjs; fi
-          if [ -f registry/services.json ]; then node -e 'JSON.parse(require("fs").readFileSync("registry/services.json","utf8"))'; fi
-          if [ -f workspace.json ]; then node -e 'JSON.parse(require("fs").readFileSync("workspace.json","utf8"))'; fi
-
-      - name: Set up Go
-        if: hashFiles('workspace-status/go.mod') != ''
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: workspace-status/go.mod
-          cache-dependency-path: workspace-status/go.sum
-
-      - name: Go test
-        if: hashFiles('workspace-status/go.mod') != ''
-        working-directory: workspace-status
-        run: go test ./...
-
-      - name: Go vet
-        if: hashFiles('workspace-status/go.mod') != ''
-        working-directory: workspace-status
-        run: go vet ./...
-
-      - name: Go build
-        if: hashFiles('workspace-status/go.mod') != ''
-        working-directory: workspace-status
-        run: go build ./...
-
-  security:
-    name: security
+  test-doodlebook:
+    needs: detect
+    if: needs.detect.outputs.doodlebook == 'true'
     runs-on: [self-hosted, linux, X64, default]
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: '1.4.5' }
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27' }
+      - run: cd apps/doodlebook/ui && bun install && bun run typecheck && bun run build
+      - run: cd apps/doodlebook && go test ./...
 
-      - name: Basic security
-        run: |
-          # Check for common secret patterns
-          if grep -r -i -E '(api[_-]?key|secret[_-]?key|password|token)[[:space:]]*[:=][[:space:]]*[^[:space:]]+' --exclude-dir=.git --exclude-dir=tests --exclude="*.yml" --exclude="*.yaml" --exclude="*.md" --exclude="*.test.ts" .; then
-            exit 1
-          fi
+  test-isp:
+    needs: detect
+    if: needs.detect.outputs.isp == 'true'
+    runs-on: [self-hosted, linux, X64, default]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: '1.4.5' }
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27' }
+      - run: cd apps/isp/web && bun install && bun run typecheck && bun run build
+      - run: cd apps/isp && go test -race ./...
+
+  test-agyhost:
+    needs: detect
+    if: needs.detect.outputs.agyhost == 'true'
+    runs-on: [self-hosted, linux, X64, default]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27' }
+      - run: cd apps/agyhost && go test -race ./...

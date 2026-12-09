@@ -1,0 +1,7 @@
+{
+  "name": "agy-host",
+  "version": "0.1.0",
+  "capabilities": [
+    { "name": "doctor", "tier": 0, "description": "Read-only host diagnostics" }
+  ]
+}

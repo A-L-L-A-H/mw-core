@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AGY Host Assistant — favicon mark
+  Square-format cut of the Guardian shield, tuned for 16x16 / 32x32 browser
+  favicons. Same geometry and palette as logo.svg, but with a thicker outline
+  and a fatter core so the three shapes still separate when the browser
+  downscales to 16 CSS px.
+  Transparent background. For a solid-background favicon, add the CSS:
+      <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"
+     role="img" aria-labelledby="agyFavTitle agyFavDesc">
+  <title id="agyFavTitle">AGY Host Assistant</title>
+  <desc id="agyFavDesc">Favicon-sized guardian shield: navy shield with a cyan crown band and a green core.</desc>
+
+  <defs>
+    <clipPath id="agyFavClip">
+      <path d="M32 6 L52 14 L52 30 C52 40 44 48 32 54 C20 48 12 40 12 30 L12 14 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Shield body (thicker outline for 16px downscale survival) -->
+  <path d="M32 6 L52 14 L52 30 C52 40 44 48 32 54 C20 48 12 40 12 30 L12 14 Z"
+        fill="#141b30" stroke="#9ecbff" stroke-width="4" stroke-linejoin="round"/>
+
+  <!-- Crown band -->
+  <g clip-path="url(#agyFavClip)">
+    <rect x="9" y="6" width="46" height="11" fill="#9ecbff"/>
+  </g>
+
+  <!-- Core: green fill with a cyan ring -->
+  <circle cx="32" cy="34" r="9" fill="none" stroke="#9ecbff" stroke-width="3"/>
+  <circle cx="32" cy="34" r="5.5" fill="#7ee2a8"/>
+</svg>

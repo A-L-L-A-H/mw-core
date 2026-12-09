@@ -1,0 +1,53 @@
+{
+  "$schema": "../task/plan-index.schema.json",
+  "project": "DoodleBook",
+  "version": "0.3.0",
+  "generatedAt": "2026-12-09T17:15:00Z",
+  "groups": [
+    {
+      "order": 1,
+      "id": "live-verification-build",
+      "folder": "20261209-171500-live-verification-build",
+      "title": "Uji Live Browser E2E & Build Executable Tunggal",
+      "priority": "high",
+      "status": "completed",
+      "path": "./20261209-171500-live-verification-build/task.json"
+    },
+    {
+      "order": 2,
+      "id": "task-notifications-and-commit-ui",
+      "folder": "20261209-172000-task-notifications-and-commit-ui",
+      "title": "Notifikasi Task, Klik Commit Diff UI, & Statistik Task di Home",
+      "priority": "high",
+      "status": "completed",
+      "path": "./20261209-172000-task-notifications-and-commit-ui/task.json"
+    },
+    {
+      "order": 3,
+      "id": "workflow-n8n-powerups",
+      "folder": "20261209-173000-workflow-n8n-powerups",
+      "title": "Power-up Workflow Engine ala n8n (Secrets Vault, Webhook Response, PB Query, Loop/Delay, Preset & Canvas UX)",
+      "priority": "medium",
+      "status": "completed",
+      "path": "./20261209-173000-workflow-n8n-powerups/task.json"
+    },
+    {
+      "order": 4,
+      "id": "code-reviews-merge-requests",
+      "folder": "20261209-174000-code-reviews-merge-requests",
+      "title": "Code Reviews & Merge Requests (/{project}/reviews)",
+      "priority": "medium",
+      "status": "completed",
+      "path": "./20261209-174000-code-reviews-merge-requests/task.json"
+    },
+    {
+      "order": 5,
+      "id": "devops-ci-packaging",
+      "folder": "20261209-175000-devops-ci-packaging",
+      "title": "Docker, Docker Compose, GitHub Actions CI, & Git Repo Init",
+      "priority": "low",
+      "status": "completed",
+      "path": "./20261209-175000-devops-ci-packaging/task.json"
+    }
+  ]
+}

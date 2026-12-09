@@ -1,0 +1,5 @@
+services:
+  agyhost:
+    build: .
+    command: ["doctor"]
+    restart: "no"

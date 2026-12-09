@@ -1,0 +1,87 @@
+{
+  "$schema": "../../task/task.schema.json",
+  "version": "1.0.0",
+  "id": "devops-ci-packaging",
+  "folder": "20261209-175000-devops-ci-packaging",
+  "order": 5,
+  "title": "Docker, Docker Compose, GitHub Actions CI, & Git Repo Init",
+  "description": "Menyiapkan containerization multi-stage (Dockerfile & docker-compose.yml dengan volume persisten pb_data dan port HTTP 8090 + Git SSH 8022), pipeline GitHub Actions CI untuk build UI & Go tests, serta memastikan .gitignore mencakup artefak lokal.",
+  "status": "completed",
+  "priority": "low",
+  "estimatedEffort": "s",
+  "autonomous": true,
+  "createdAt": "2026-12-09T17:50:00Z",
+  "dependencies": [
+    "20261209-171500-live-verification-build"
+  ],
+  "relatedFiles": {
+    "create": [
+      "Dockerfile",
+      "docker-compose.yml",
+      ".dockerignore",
+      ".github/workflows/ci.yml"
+    ],
+    "modify": [
+      ".gitignore",
+      "README.md"
+    ],
+    "reuse": [
+      ".goreleaser.yaml",
+      "ui/package.json"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T5.1",
+      "title": "Multi-stage Dockerfile & docker-compose.yml",
+      "scope": "devops",
+      "status": "completed",
+      "details": "Buat Dockerfile multi-stage (stage 1: build UI dengan oven/bun atau node, stage 2: compile CGO_ENABLED=0 binary Go, stage 3: alpine/distroless runtime expose 8090 & 8022 dengan volume /pb_data) beserta docker-compose.yml.",
+      "targetFiles": [
+        "Dockerfile",
+        "docker-compose.yml",
+        ".dockerignore"
+      ],
+      "reusableSymbols": [
+        ".goreleaser.yaml"
+      ],
+      "subtasks": [
+        "Konfigurasi healthcheck HTTP di Dockerfile & docker-compose.yml",
+        "Expose port 8090 (HTTP) dan 8022 (Git SSH) serta persistent volume ./pb_data:/app/pb_data",
+        "Tambahkan .dockerignore untuk mengecualikan test_pb_data, node_modules, .xkcode, dan binary lokal"
+      ]
+    },
+    {
+      "id": "T5.2",
+      "title": "GitHub Actions CI Workflow & Pembaruan .gitignore",
+      "scope": "devops",
+      "status": "completed",
+      "details": "Buat .github/workflows/ci.yml yang membangun frontend UI, menjalankan go vet dan go test ./..., serta memverifikasi go build ./apps/server/cmd/doodlebook pada push/PR, serta perbarui .gitignore untuk pb_data dan doodlebook.exe.",
+      "targetFiles": [
+        ".github/workflows/ci.yml",
+        ".gitignore",
+        "README.md"
+      ],
+      "reusableSymbols": [],
+      "subtasks": [
+        "Tambahkan job build-ui (setup node/bun + build dist) dan test-go (go test ./...)",
+        "Pastikan .gitignore mengecualikan pb_data/, doodlebook, doodlebook.exe, ui/node_modules/, .builds/",
+        "Tambahkan panduan Docker singkat ke README.md"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "Dockerfile dan docker-compose.yml valid dan mendokumentasikan port 8090 & 8022 serta volume pb_data",
+    "Workflow .github/workflows/ci.yml valid secara sintaks YAML dan menjalankan build UI + go test ./...",
+    ".gitignore mencegah file data runtime & binary ikut ter-commit"
+  ],
+  "verification": {
+    "commands": [
+      "go vet ./...",
+      "go test ./..."
+    ],
+    "manualChecks": [
+      "Validasi sintaks docker-compose.yml (docker compose config jika Docker tersedia)"
+    ]
+  }
+}

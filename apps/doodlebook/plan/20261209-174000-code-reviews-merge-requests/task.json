@@ -1,0 +1,148 @@
+{
+  "$schema": "../../task/task.schema.json",
+  "version": "1.0.0",
+  "id": "code-reviews-merge-requests",
+  "folder": "20261209-174000-code-reviews-merge-requests",
+  "order": 4,
+  "title": "Code Reviews & Merge Requests (/{project}/reviews)",
+  "description": "Membangun fitur Code Reviews / Merge Requests pada route /{project}/reviews yang sudah direservasi, meliputi perbandingan diff antar branch via go-git, review comments, merge fast-forward/commit oleh maintainer, penautan ke Tasks, dan trigger workflow review_created / review_merged.",
+  "status": "completed",
+  "priority": "medium",
+  "estimatedEffort": "xl",
+  "autonomous": true,
+  "createdAt": "2026-12-09T17:40:00Z",
+  "dependencies": [
+    "20261209-172000-task-notifications-and-commit-ui"
+  ],
+  "relatedFiles": {
+    "create": [
+      "migrations/1794000006_reviews.go",
+      "hooks/reviews.go",
+      "ui/src/reviews/pageReviews.js",
+      "ui/src/reviews/pageReviewView.js",
+      "ui/src/reviews/reviewCreateModal.js",
+      "ui/src/css/reviews.css",
+      "api_reviews_test.go"
+    ],
+    "modify": [
+      "doodlebook.go",
+      "hooks/workflows.go",
+      "ui/src/main.js",
+      "ui/src/router.js",
+      "ui/src/store.js",
+      "ui/src/projects/activeProjectHeader.js",
+      "ui/src/css/_main.css"
+    ],
+    "reuse": [
+      "hooks/gitWebApisCommits.go",
+      "hooks/gitOverSSH.go",
+      "hooks/tasks.go",
+      "ui/src/base/diffPreview.js",
+      "ui/src/base/contentWithFilesEditor.js"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T4.1",
+      "title": "Skema Database reviews & reviewComments + Tambah Trigger Workflow",
+      "scope": "migration",
+      "status": "completed",
+      "details": "Buat koleksi reviews (id {projectId}-{number}, project, repository, author, sourceBranch, targetBranch, title, description, status: open|merged|closed, mergedBy, mergedAt, mergeCommit, linkedTask) dan reviewComments, serta tambahkan review_created dan review_merged pada triggerType workflows.",
+      "targetFiles": [
+        "migrations/1794000006_reviews.go"
+      ],
+      "reusableSymbols": [
+        "migrations.addFieldIfMissing",
+        "migrations.tasksCollectionId"
+      ],
+      "subtasks": [
+        "Tambah field reviewsCounter pada projects",
+        "Buat koleksi reviews & reviewComments beserta access rules (private repository awareness)",
+        "Tambahkan opsi review_created dan review_merged pada workflows.triggerType"
+      ]
+    },
+    {
+      "id": "T4.2",
+      "title": "Backend API Compare Diff, Merge Branch via go-git, & Event Triggers",
+      "scope": "backend",
+      "status": "completed",
+      "details": "Buat hooks/reviews.go untuk auto-increment ID review, validasi repository/branch dalam satu project, endpoint GET /api/reviews/{reviewId}/diff (menghitung patch antar targetBranch..sourceBranch memakai go-git), endpoint POST /api/reviews/{reviewId}/merge (maintainer-only, melakukan merge & update linkedTask/fixes #N), serta EmitWorkflowEvent.",
+      "targetFiles": [
+        "hooks/reviews.go",
+        "doodlebook.go"
+      ],
+      "reusableSymbols": [
+        "hooks.RepositoriesDir",
+        "hooks.ProcessCommitTaskReferences",
+        "hooks.EmitWorkflowEvent"
+      ],
+      "subtasks": [
+        "Implementasikan compareBranchesDiff menggunakan github.com/ganigeorgiev/go-git/v6",
+        "Implementasikan POST /api/reviews/{reviewId}/merge (validasi status open, cek konflik/fast-forward, tulis merge commit)",
+        "Panggil EmitWorkflowEvent untuk review_created dan review_merged"
+      ]
+    },
+    {
+      "id": "T4.3",
+      "title": "Frontend UI Reviews (List, Create Modal, Diff Viewer & Merge Controls)",
+      "scope": "frontend",
+      "status": "completed",
+      "details": "Tambahkan tab Reviews di activeProjectHeader.js, daftarkan route /{project}/reviews dan /{project}/reviews/{numberId}, tampilkan daftar PR/Review, modal buat review (pilih repository, source/target branch, linked task), dan halaman detail review dengan diffPreview + reviewComments + tombol Merge.",
+      "targetFiles": [
+        "ui/src/reviews/pageReviews.js",
+        "ui/src/reviews/pageReviewView.js",
+        "ui/src/reviews/reviewCreateModal.js",
+        "ui/src/css/reviews.css",
+        "ui/src/router.js",
+        "ui/src/store.js",
+        "ui/src/projects/activeProjectHeader.js",
+        "ui/src/main.js",
+        "ui/src/css/_main.css"
+      ],
+      "reusableSymbols": [
+        "app.components.diffPreview",
+        "app.components.activeProjectHeader",
+        "app.routes.project"
+      ],
+      "subtasks": [
+        "Tambahkan activeProjectReviewsURL di store.js dan tab Reviews di activeProjectHeader.js",
+        "Bangun pageReviews.js dengan filter Open/Merged/Closed",
+        "Bangun pageReviewView.js yang memuat /api/reviews/{id}/diff ke app.components.diffPreview"
+      ]
+    },
+    {
+      "id": "T4.4",
+      "title": "Test Suite API Code Reviews & Merge",
+      "scope": "test",
+      "status": "completed",
+      "details": "Buat api_reviews_test.go untuk menguji pembuatan review, diff antar branch pada test repo, larangan merge oleh non-maintainer, serta merge sukses yang memicu update status & linkedTask.",
+      "targetFiles": [
+        "api_reviews_test.go"
+      ],
+      "reusableSymbols": [
+        "setupMigratedTestApp",
+        "getAuthToken"
+      ],
+      "subtasks": [
+        "Siapkan branch test di repositori temporary untuk compare diff & fast-forward merge",
+        "Verifikasi non-maintainer ditolak pada endpoint /merge"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "Tab Reviews muncul di header project pada route /{project}/reviews",
+    "Diff antar branch ditampilkan dengan syntax highlighting menggunakan diffPreview.js",
+    "Maintainer dapat melakukan merge dan status review berubah menjadi merged serta memicu workflow review_merged",
+    "Seluruh test api_reviews_test.go dan test repo lain lulus"
+  ],
+  "verification": {
+    "commands": [
+      "cd ui && bun run build",
+      "go test -run TestReview -v .",
+      "go test ./..."
+    ],
+    "manualChecks": [
+      "Push branch baru ke repository, buat Review ke main, periksa diff, lalu klik Merge"
+    ]
+  }
+}

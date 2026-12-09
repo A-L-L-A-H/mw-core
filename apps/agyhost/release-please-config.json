@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "versioning": "always-bump-patch",
+  "version-file": "VERSION",
+  "always-update": true,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "versioning": "always-bump-patch",
+      "version-file": "VERSION",
+      "always-update": true
+    }
+  },
+  "bootstrap-sha": "b9e212f6f8b0049c0a4de23c1ea3dea459436dad"
+}

@@ -1,0 +1,8 @@
+go 1.27
+
+use (
+	./apps/doodlebook
+	./apps/isp
+	./apps/agyhost
+	./pkg/mwauth
+)

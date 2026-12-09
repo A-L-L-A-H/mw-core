@@ -1,0 +1,23 @@
+{
+  "$schema": "../../task/checklist.schema.json",
+  "groupId": "devops-ci-packaging",
+  "updatedAt": "2026-12-09T17:50:00Z",
+  "items": [
+    {
+      "id": "C5.1",
+      "taskId": "T5.1",
+      "step": "Buat multi-stage Dockerfile, docker-compose.yml, dan .dockerignore",
+      "file": "Dockerfile",
+      "status": "completed",
+      "verifyCommand": "docker compose config -q"
+    },
+    {
+      "id": "C5.2",
+      "taskId": "T5.2",
+      "step": "Buat .github/workflows/ci.yml, rapikan .gitignore, dan update README.md",
+      "file": ".github/workflows/ci.yml",
+      "status": "completed",
+      "verifyCommand": "go vet ./..."
+    }
+  ]
+}

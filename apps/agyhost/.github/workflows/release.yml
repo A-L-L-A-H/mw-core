@@ -1,0 +1,680 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to run goreleaser for (must already exist as a GitHub Release)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release-please:
+    if: github.event_name == 'push' || github.event_name == 'workflow_call'
+    runs-on: [self-hosted, linux, X64, default]
+    concurrency:
+      group: cd-release-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.resolve.outputs.release_created }}
+      tag_name: ${{ steps.resolve.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: rp_open
+        with:
+          release-type: simple
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Auto-merge open release-please PR
+        id: merge_rp
+        if: steps.rp_open.outputs.release_created != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          rel_pr="$(gh pr list --state open --base main --head release-please--branches--main --json number --jq '.[0].number // empty')"
+          if [ -z "${rel_pr}" ]; then
+            echo "merged=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          merged="false"
+          for attempt in 1 2 3 4 5 6; do
+            state="$(gh pr view "${rel_pr}" --json state --jq '.state')"
+            if [ "${state}" = "MERGED" ]; then
+              merged="true"
+              break
+            fi
+            mergeable="$(gh pr view "${rel_pr}" --json mergeable --jq '.mergeable // empty')"
+            if [ "${mergeable}" = "CONFLICTING" ]; then
+              echo "::error::Release PR #${rel_pr} has merge conflicts with main"
+              exit 1
+            fi
+            if gh pr merge "${rel_pr}" --squash --delete-branch; then
+              merged="true"
+              break
+            fi
+            echo "Waiting for release PR #${rel_pr} merge readiness (attempt ${attempt}/6)..."
+            sleep 5
+          done
+
+          if [ "${merged}" != "true" ]; then
+            echo "::error::Failed to merge release PR #${rel_pr}"
+            exit 1
+          fi
+
+          sleep 5
+          echo "merged=true" >> "${GITHUB_OUTPUT}"
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+        id: rp_tag
+        if: steps.merge_rp.outputs.merged == 'true'
+        with:
+          release-type: simple
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Resolve release outputs
+        id: resolve
+        env:
+          OPEN_CREATED: ${{ steps.rp_open.outputs.release_created }}
+          OPEN_TAG: ${{ steps.rp_open.outputs.tag_name }}
+          TAG_CREATED: ${{ steps.rp_tag.outputs.release_created }}
+          TAG_TAG: ${{ steps.rp_tag.outputs.tag_name }}
+        run: |
+          if [ "${TAG_CREATED}" = "true" ] && [ -n "${TAG_TAG}" ]; then
+            echo "release_created=true" >> "${GITHUB_OUTPUT}"
+            echo "tag_name=${TAG_TAG}" >> "${GITHUB_OUTPUT}"
+          elif [ "${OPEN_CREATED}" = "true" ] && [ -n "${OPEN_TAG}" ]; then
+            echo "release_created=true" >> "${GITHUB_OUTPUT}"
+            echo "tag_name=${OPEN_TAG}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "release_created=false" >> "${GITHUB_OUTPUT}"
+            echo "tag_name=" >> "${GITHUB_OUTPUT}"
+          fi
+
+  goreleaser:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_call') && needs.release-please.outputs.release_created == 'true'
+    needs: [release-please]
+    runs-on: [self-hosted, linux, X64, default]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+      # Version provenance gate: the tag, the VERSION file and the release-please
+      # manifest are three records of one number. If they disagree, the binaries
+      # would ship a version that no file in the repo agrees with, so fail here
+      # instead of publishing.
+      - name: Verify version provenance (VERSION == tag == manifest)
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          file_ver="$(tr -d '[:space:]' < VERSION)"
+          manifest_ver="$(sed -n 's/.*"\."[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' .release-please-manifest.json | head -n 1)"
+          echo "tag=${TAG} VERSION=${file_ver} manifest=${manifest_ver}"
+          if [ "${file_ver}" != "${ver}" ]; then
+            echo "::error::VERSION file (${file_ver}) does not match release tag (${ver})"
+            exit 1
+          fi
+          if [ "${manifest_ver}" != "${ver}" ]; then
+            echo "::error::.release-please-manifest.json (${manifest_ver}) does not match release tag (${ver})"
+            exit 1
+          fi
+      - uses: sigstore/cosign-installer@3454372f43399081ed03b604cb2d021dabca52bb # v3.8.2
+      - uses: anchore/sbom-action@df80a981bc6edbc4e220a492d3cbe9f5547a6e75 # v0.17.9
+        with:
+          format: spdx-json
+          output-file: sbom.spdx.json
+          upload-artifact: false
+      - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
+        with:
+          version: '2.20.4'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ needs.release-please.outputs.tag_name }}
+      # The release page is the only thing a non-technical Windows user sees.
+      # release-please writes the changelog body; this step prepends plain-language
+      # install / verify / launch / data / uninstall instructions to it. The marker
+      # keeps the operation idempotent: re-running a release never stacks copies.
+      - name: Publish user-facing install instructions to the release body
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          marker='<!-- install-instructions -->'
+          changelog_marker='<!-- changelog -->'
+          ver="${TAG#v}"
+          existing="$(gh release view "${TAG}" --json body --jq '.body // ""')"
+          case "${existing}" in
+            *"${marker}"*)
+              echo "install instructions already present for ${TAG}; nothing to do"
+              exit 0
+              ;;
+          esac
+          changelog="$(printf '%s\n' "${existing}" | awk -v m="${changelog_marker}" 'found{print} $0==m{found=1}')"
+          if [ -z "${changelog}" ]; then
+            changelog="${existing}"
+          fi
+          notes="$(mktemp)"
+          {
+            printf '%s\n\n' "${marker}"
+            cat <<'EOF'
+          ## A-L-L-A-H AGY Host — Windows install
+
+          AGY Host is a local-first Windows tray assistant. It runs entirely on your
+          PC, keeps its data on your PC, and never sends anything to a server unless
+          you approve the specific action.
+
+          ### 1. Pick the archive for your PC
+
+          | Your PC | Download |
+          | --- | --- |
+          | Almost every PC (Intel or AMD, most laptops and desktops) | `mw-agyhost_<version>_windows_amd64.zip` |
+          | Windows on ARM (Snapdragon / Copilot+ PCs, some Surface tablets) | `mw-agyhost_<version>_windows_arm64.zip` |
+
+          Not sure which one you have? Press `Win + R`, type `msinfo32`, press Enter and
+          read **System type**:
+          * `x64-based PC` -> use **amd64**.
+          * `ARM-based PC` -> use **arm64**.
+
+          ### 2. Check the download (optional, recommended)
+
+          `checksums.txt` lists the SHA-256 of every archive in this release. In
+          PowerShell, in the folder you downloaded into:
+
+          ```powershell
+          Get-FileHash .\mw-agyhost_*_windows_amd64.zip -Algorithm SHA256
+          ```
+
+          Compare the printed hash with the matching line in `checksums.txt` — they must
+          be identical. `checksums.txt.sigstore.json` is the keyless cosign signature of
+          that file; it is there for advanced users who want to verify provenance.
+
+          ### 3. Unzip and start it
+
+          1. Right-click the downloaded `.zip` -> **Extract All…** -> **Extract**.
+             (Do not run the app from inside the zip preview — Windows will not let it
+             write its settings.)
+          2. Open the extracted folder and double-click **`agy-host.exe`**.
+          3. A tray icon appears in the notification area (bottom-right, possibly under
+             the `^` arrow). The first start takes a few seconds while it prepares its
+             data folder.
+          4. The app prints its local address in the console window it opens — open
+             `http://127.0.0.1:<port>` in your browser to see the same UI. Nothing is
+             reachable from other machines; it only listens on your own PC.
+          5. Right-click the tray icon for the menu: **Chat | Integrations | Approvals |
+             Report | Settings | Doctor | Quit**.
+
+          Optional: `agy-hostctl.exe` is a command-line helper (same folder) for status
+          and diagnostics. `agy-hostd.exe` is the background service component; you do
+          not need to start it yourself.
+
+          ### 4. Where your data lives
+
+          Everything is stored under your own user profile:
+
+          ```
+          %LOCALAPPDATA%\agy-host\
+            config\   settings
+            state\    safety state (kill switch, tier)
+            reports\  generated reports
+            audit\    append-only audit log of every action and approval
+            logs\     rotating logs
+          ```
+
+          Delete that folder to reset the app completely. Nothing is written to
+          `C:\Program Files` and no machine-wide registry keys are created.
+
+          ### 5. Uninstalling
+
+          * **Zip install:** quit from the tray menu, then delete the extracted folder
+            and, if you want a full reset, delete `%LOCALAPPDATA%\agy-host`.
+          * **Setup `.exe` (only attached to releases where code signing is
+            configured):** Settings -> Apps -> **A-L-L-A-H AGY Host** -> Uninstall, then
+            delete `%LOCALAPPDATA%\agy-host` for a full reset.
+
+          ### Note on the installer
+
+          A signed `.exe` installer is attached only when the Windows code-signing
+          certificate is configured for the build. Unsigned installers are never
+          published — that is why some releases contain only the `.zip` archives. The
+          zip is fully self-contained: no Go, no runtime, no administrator rights.
+
+          ---
+
+          EOF
+            printf '%s\n' "${changelog_marker}"
+            printf '%s\n' "${changelog}"
+          } > "${notes}"
+          # Substitute the concrete version into the archive names.
+          sed -i "s|<version>|${ver}|g" "${notes}"
+          gh release edit "${TAG}" --notes-file "${notes}"
+          rm -f "${notes}"
+          echo "release body updated for ${TAG} with user-facing install instructions"
+      # GitHub attestations require an org billing plan that this
+      # organization does not have, so the step is advisory. Provenance is
+      # still shipped: goreleaser signs checksums.txt with keyless cosign
+      # (checksums.txt.sigstore.json) and emits SPDX + CycloneDX SBOMs.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-checksums: ./dist/checksums.txt
+
+  windows-installer:
+    if: (github.event_name == 'push' || github.event_name == 'workflow_call') && needs.release-please.outputs.release_created == 'true'
+    needs: [release-please]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.release-please.outputs.tag_name }}
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      # Same version-provenance gate as the goreleaser job: the installer
+      # binaries must report exactly the released version.
+      - name: Verify version provenance (VERSION == tag == manifest)
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = $env:TAG.TrimStart('v')
+          $fileVer = (Get-Content VERSION -Raw).Trim()
+          $manifestVer = (Get-Content .release-please-manifest.json -Raw | ConvertFrom-Json).'.'
+          Write-Host "tag=$env:TAG VERSION=$fileVer manifest=$manifestVer"
+          if ($fileVer -ne $ver) { Write-Host "::error::VERSION file ($fileVer) does not match release tag ($ver)"; exit 1 }
+          if ($manifestVer -ne $ver) { Write-Host "::error::.release-please-manifest.json ($manifestVer) does not match release tag ($ver)"; exit 1 }
+
+      # ---- P2: build and stage amd64 and arm64 binaries separately ----
+      - name: Build release binaries (amd64)
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          $versionFile = (Get-Content VERSION -Raw).Trim()
+          if ($versionFile -ne $ver) { Write-Host "::error::VERSION file ($versionFile) does not match release tag ($ver)"; exit 1 }
+          $buildTime = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          New-Item -ItemType Directory -Force -Path dist\stage-amd64 | Out-Null
+          foreach ($cmd in @('agy-host','agy-hostd','agy-hostctl')) {
+            go build -trimpath -ldflags "-s -w -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.Version=$ver -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.Commit=${{ github.sha }} -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.BuildTime=$buildTime" -o "dist\stage-amd64\$cmd.exe" "./cmd/$cmd"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Build release binaries (arm64)
+        env:
+          CGO_ENABLED: '0'
+          GOARCH: arm64
+        run: |
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          $versionFile = (Get-Content VERSION -Raw).Trim()
+          if ($versionFile -ne $ver) { Write-Host "::error::VERSION file ($versionFile) does not match release tag ($ver)"; exit 1 }
+          $buildTime = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+          New-Item -ItemType Directory -Force -Path dist\stage-arm64 | Out-Null
+          foreach ($cmd in @('agy-host','agy-hostd','agy-hostctl')) {
+            go build -trimpath -ldflags "-s -w -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.Version=$ver -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.Commit=${{ github.sha }} -X github.com/A-L-L-A-H/mw-agyhost/internal/buildinfo.BuildTime=$buildTime" -o "dist\stage-arm64\$cmd.exe" "./cmd/$cmd"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Compute staged checksums
+        run: |
+          (Get-FileHash dist\stage-amd64\*.exe -Algorithm SHA256) | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content dist\stage-amd64\checksums.txt
+          (Get-FileHash dist\stage-arm64\*.exe -Algorithm SHA256) | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content dist\stage-arm64\checksums.txt
+      # Build-info provenance gate: a released binary that reports a blank
+      # commit or "built unknown" is a broken release, so assert the injected
+      # version, commit and build time before anything is compiled or signed.
+      - name: Verify ldflags were injected into the built binaries
+        env:
+          EXPECTED_VERSION: ${{ needs.release-please.outputs.tag_name }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedVersion = $env:EXPECTED_VERSION.TrimStart('v')
+          $expectedCommit = $env:EXPECTED_COMMIT
+          $shortCommit = $expectedCommit.Substring(0, [Math]::Min(7, $expectedCommit.Length))
+          foreach ($exe in @('dist\stage-amd64\agy-hostctl.exe', 'dist\stage-arm64\agy-hostctl.exe')) {
+            if (-not (Test-Path $exe)) { Write-Host "::error::missing built binary: $exe"; exit 1 }
+            if ($exe -like '*arm64*') {
+              # Cannot execute an arm64 binary on an amd64 runner; assert the
+              # embedded strings instead.
+              $bytes = [IO.File]::ReadAllBytes($exe)
+              $text = [Text.Encoding]::ASCII.GetString($bytes)
+              if ($text -notmatch [regex]::Escape($expectedVersion)) { Write-Host "::error::$exe does not contain version $expectedVersion"; exit 1 }
+              if ($text -notmatch [regex]::Escape($shortCommit)) { Write-Host "::error::$exe does not contain commit $shortCommit"; exit 1 }
+              continue
+            }
+            $out = & $exe 2>&1 | Out-String
+            Write-Host "version output of ${exe}: $out"
+            if ($out -notmatch [regex]::Escape($expectedVersion)) { Write-Host "::error::$exe does not report version $expectedVersion"; exit 1 }
+            if ($out -notmatch [regex]::Escape($shortCommit)) { Write-Host "::error::$exe does not report commit $shortCommit"; exit 1 }
+            if ($out -match 'built unknown' -or $out -match 'commit\s*,') { Write-Host "::error::$exe has empty build metadata"; exit 1 }
+          }
+          Write-Host "ldflags injection verified for both architectures"
+
+      # ---- P2: compile per-arch installers ----
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Compile installer (amd64, Inno Setup)
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DMyArch=amd64" "/DSourceDir=$((Get-Location).Path)\dist\stage-amd64" deploy\inno\agyhost.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Compile installer (arm64, Inno Setup)
+        shell: pwsh
+        run: |
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$ver" "/DMyArch=arm64" "/DSourceDir=$((Get-Location).Path)\dist\stage-arm64" deploy\inno\agyhost.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ---- P3: signing enforcement (never publish an unsigned installer) ----
+      # A missing certificate must not silently ship an unsigned installer, but
+      # it also must not fail the whole release: the archives produced by
+      # goreleaser are still valid, and the installer job already compiled both
+      # installers as a validation gate. So: warn loudly, skip publishing, and
+      # keep the run green. Unsigned installers are never uploaded.
+      - name: Check signing configuration
+        id: signing
+        env:
+          WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrEmpty($env:WINDOWS_SIGNING_PFX_B64) -or [string]::IsNullOrEmpty($env:WINDOWS_SIGNING_PFX_PASSWORD)) {
+            Write-Host "::warning::Windows code-signing secrets are not configured; installers were compiled and validated but will NOT be published. Unsigned installers are never published."
+            "configured=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } else {
+            "configured=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Sign and verify installers (fail closed)
+        id: sign
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          WINDOWS_SIGNING_PFX_B64: ${{ secrets.WINDOWS_SIGNING_PFX_B64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          $installerExe = @(
+            "dist\mw-agyhost-setup-$ver-windows-amd64.exe",
+            "dist\mw-agyhost-setup-$ver-windows-arm64.exe"
+          )
+          foreach ($exe in $installerExe) {
+            if (-not (Test-Path $exe)) {
+              Write-Host "::error::expected installer missing: $exe"
+              exit 1
+            }
+          }
+          if ([string]::IsNullOrEmpty($env:WINDOWS_SIGNING_PFX_B64) -or [string]::IsNullOrEmpty($env:WINDOWS_SIGNING_PFX_PASSWORD)) {
+            Write-Host "::error::WINDOWS_SIGNING_PFX_B64 / WINDOWS_SIGNING_PFX_PASSWORD are not configured; refusing to publish installers (fail closed)"
+            exit 1
+          }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_B64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) {
+            Write-Host "::error::signtool.exe not found in Windows SDK"
+            exit 1
+          }
+          foreach ($exe in $installerExe) {
+            & $signtool.FullName sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfxPath /p $env:WINDOWS_SIGNING_PFX_PASSWORD $exe
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::signtool sign failed for $exe"
+              exit 1
+            }
+            & $signtool.FullName verify /pa /q $exe
+            if ($LASTEXITCODE -ne 0) {
+              Write-Host "::error::signtool verify /pa failed for $exe"
+              exit 1
+            }
+            Write-Host "signed and verified: $exe"
+          }
+          Remove-Item $pfxPath -Force
+
+      # ---- P7: cosign keyless sign the installer checksums ----
+      - uses: sigstore/cosign-installer@3454372f43399081ed03b604cb2d021dabca52bb # v3.8.2
+        if: steps.signing.outputs.configured == 'true'
+      - name: Build installer checksums manifest and sign (keyless)
+        if: steps.signing.outputs.configured == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = "${{ needs.release-please.outputs.tag_name }}".TrimStart('v')
+          $files = @(
+            "dist\mw-agyhost-setup-$ver-windows-amd64.exe",
+            "dist\mw-agyhost-setup-$ver-windows-arm64.exe"
+          )
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            "$h  $(Split-Path $f -Leaf)"
+          }
+          $lines | Set-Content dist\installer-checksums.txt
+          cosign sign-blob --bundle dist\installer-checksums.txt.sigstore.json --yes dist\installer-checksums.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cosign verify-blob --bundle dist\installer-checksums.txt.sigstore.json `
+            --certificate-identity-regexp '^https://github.com/A-L-L-A-H/mw-agyhost/.github/workflows/release.yml@refs/heads/main$' `
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com `
+            dist\installer-checksums.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # ---- P4: immutable upload: no --clobber, preflight hash compare ----
+      - name: Publish installers and checksums (immutable upload)
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = "${{ env.TAG }}".TrimStart('v')
+          $assets = @(
+            "dist\mw-agyhost-setup-$ver-windows-amd64.exe",
+            "dist\mw-agyhost-setup-$ver-windows-arm64.exe",
+            "dist\installer-checksums.txt",
+            "dist\installer-checksums.txt.sigstore.json"
+          )
+          foreach ($f in $assets) {
+            if (-not (Test-Path $f)) {
+              Write-Host "::error::asset missing before upload: $f"
+              exit 1
+            }
+          }
+          # Preflight: list existing release assets and fail on any
+          # name collision or hash mismatch. Never overwrite (--clobber
+          # is NOT used): an existing asset is either byte-identical
+          # (no-op, skipped) or different (hard failure).
+          $existing = gh release view $TAG --json assets --jq '.assets[].name'
+          foreach ($f in $assets) {
+            $name = Split-Path $f -Leaf
+            $localHash = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            if ($existing -contains $name) {
+              $tmp = Join-Path $env:RUNNER_TEMP $name
+              gh release download $TAG --pattern $name --output $tmp
+              if ($LASTEXITCODE -ne 0) {
+                Write-Host "::error::failed to download existing asset $name for comparison"
+                exit 1
+              }
+              $remoteHash = (Get-FileHash $tmp -Algorithm SHA256).Hash.ToLower()
+              Remove-Item $tmp -Force
+              if ($localHash -ne $remoteHash) {
+                Write-Host "::error::immutable upload violated: release asset $name exists with a different hash (local=$localHash remote=$remoteHash)"
+                exit 1
+              }
+              Write-Host "asset $name already present and byte-identical; skipping (no-op)"
+            } else {
+              gh release upload $TAG $f
+              if ($LASTEXITCODE -ne 0) {
+                Write-Host "::error::gh release upload failed for $name"
+                exit 1
+              }
+              Write-Host "uploaded: $name"
+            }
+          }
+
+  goreleaser-backfill:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, linux, X64, default]
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      RELEASE_TAG: ${{ github.event.inputs.tag }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ env.RELEASE_TAG }}
+      # Guard: the dispatch input is untrusted. Require an existing tag, an
+      # existing published release, and an exact tag->HEAD match, so a
+      # mistyped or malicious tag can never publish binaries into an
+      # unrelated release.
+      - name: Verify tag matches release and HEAD
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="${RELEASE_TAG}"
+          # Allowlist: only semantic-version tags are eligible for a
+          # backfill. This rejects branches, arbitrary refs, and any
+          # mistyped or injected input before it can reach a release.
+          # Use bash [[ =~ ]] which anchors the WHOLE string (not per-line
+          # like grep -E) and rejects newlines/control chars in input.
+          if ! [[ "${tag}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag input is not an allowed vX.Y.Z release tag; refusing to build"
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "refs/tags/${tag}" >/dev/null; then
+            echo "::error::tag does not exist in the repository"
+            exit 1
+          fi
+          if ! gh release view "${tag}" >/dev/null 2>&1; then
+            echo "::error::tag has no published GitHub Release"
+            exit 1
+          fi
+          exact="$(git describe --tags --exact-match --match "${tag}" HEAD 2>/dev/null || true)"
+          if [ "${exact}" != "${tag}" ]; then
+            echo "::error::HEAD is tagged '${exact}', not the requested tag; refusing to build"
+            exit 1
+          fi
+          echo "tag '${tag}' verified against HEAD $(git rev-parse HEAD)"
+      # Legacy tags predate the VERSION-file sync, so a mismatch here is a
+      # warning, not a hard failure: the tag remains the authoritative version
+      # for a backfill and goreleaser injects {{.Version}} from it.
+      - name: Check VERSION provenance (warning only for legacy tags)
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          file_ver="$(tr -d '[:space:]' < VERSION 2>/dev/null || echo '')"
+          manifest_ver="$(sed -n 's/.*"\."[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' .release-please-manifest.json 2>/dev/null | head -n 1 || echo '')"
+          echo "tag=${TAG} VERSION=${file_ver} manifest=${manifest_ver}"
+          if [ "${file_ver}" != "${ver}" ]; then
+            echo "::warning::VERSION file (${file_ver}) does not match tag (${ver}); this legacy tag predates version-file sync"
+          fi
+          if [ -n "${manifest_ver}" ] && [ "${manifest_ver}" != "${ver}" ]; then
+            echo "::warning::.release-please-manifest.json (${manifest_ver}) does not match tag (${ver})"
+          fi
+      # GoReleaser v2 rejects the legacy 'title' key that older tags still
+      # carry. Strip only that key so the tagged source tree builds without
+      # rewriting the published tag.
+      - name: Sanitize goreleaser config for legacy tags
+        run: |
+          set -euo pipefail
+          cfg=".goreleaser.yaml"
+          if grep -qE '^title:' "${cfg}"; then
+            echo "::notice::removing legacy 'title:' key from ${cfg}"
+            sed -i '/^title:/d' "${cfg}"
+          fi
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+      # Version provenance gate: the tag, the VERSION file and the release-please
+      # manifest are three records of one number. If they disagree, the binaries
+      # would ship a version that no file in the repo agrees with, so fail here
+      # instead of publishing.
+      - name: Verify version provenance (VERSION == tag == manifest)
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          ver="${TAG#v}"
+          file_ver="$(tr -d '[:space:]' < VERSION)"
+          manifest_ver="$(sed -n 's/.*"\."[[:space:]]*:[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' .release-please-manifest.json | head -n 1)"
+          echo "tag=${TAG} VERSION=${file_ver} manifest=${manifest_ver}"
+          if [ "${file_ver}" != "${ver}" ]; then
+            echo "::error::VERSION file (${file_ver}) does not match release tag (${ver})"
+            exit 1
+          fi
+          if [ "${manifest_ver}" != "${ver}" ]; then
+            echo "::error::.release-please-manifest.json (${manifest_ver}) does not match release tag (${ver})"
+            exit 1
+          fi
+      - uses: sigstore/cosign-installer@3454372f43399081ed03b604cb2d021dabca52bb # v3.8.2
+      # GoReleaser's per-archive SBOMs (see .goreleaser.yaml sboms:) invoke the
+      # `syft` binary, so syft must be on PATH. The previous
+      # anchore/sbom-action step generated an SBOM of the SOURCE tree (not the
+      # built artifacts) and burned runner minutes while doing it; it was
+      # replaced by this step, which installs a pinned syft and puts it on PATH.
+      # Using the sub-action of the already-pinned anchore/sbom-action keeps
+      # the supply chain at the same SHA-pinned trust level.
+      - name: Install syft for GoReleaser SBOM generation
+        id: syft
+        uses: anchore/sbom-action/download-syft@df80a981bc6edbc4e220a492d3cbe9f5547a6e75 # v0.17.9
+        with:
+          syft-version: v1.57.2
+      - name: Add syft to PATH
+        run: echo "$(dirname '${{ steps.syft.outputs.cmd }}')" >> "$GITHUB_PATH"
+      - uses: goreleaser/goreleaser-action@e435ccd777264be153ace6237001ef4d979d3a7a # v6.4.0
+        with:
+          version: '2.20.4'
+          args: release --clean --skip=validate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.RELEASE_TAG }}
+      # See the note on the attest step in the goreleaser job: GitHub
+      # attestations are unavailable on this organization plan, and the
+      # cosign keyless signature plus SBOMs already provide provenance.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        continue-on-error: true
+        with:
+          subject-checksums: ./dist/checksums.txt

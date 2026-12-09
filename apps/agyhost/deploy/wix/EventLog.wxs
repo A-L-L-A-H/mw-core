@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Event log registration is limited to normal, un-elevated application
+         logging.  It is independent of AI chat/UI and elevated broker modes. -->
+    <DirectoryRef Id="HOSTFOLDER">
+      <Component Id="AgyHostEventLog"
+                 Guid="{B4E4D3AA-96B8-4F2E-87E6-2DBF17F9A3D5}">
+        <RegistryKey Root="HKCU" Key="Software\A-L-L-A-H\AGY Host">
+          <RegistryValue Name="eventLog"
+                         Type="integer"
+                         Value="1"
+                         KeyPath="yes" />
+        </RegistryKey>
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

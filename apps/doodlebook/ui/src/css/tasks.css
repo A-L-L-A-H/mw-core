@@ -1,0 +1,324 @@
+/* Tasks & Tickets / Project Management */
+
+.tasks-toolbar {
+    display: flex;
+    align-items: center;
+    gap: var(--xsSpacing);
+    margin-bottom: var(--spacing);
+    flex-wrap: wrap;
+}
+
+.tasks-view-switcher {
+    display: flex;
+    gap: 5px;
+    padding: 4px;
+    border-radius: var(--btnBorderRadius);
+    background: var(--surfaceAlt2Color);
+}
+
+.tasks-view-switcher .header-btn {
+    border-radius: var(--btnBorderRadius);
+}
+
+.tasks-view-switcher .header-btn.active {
+    background: var(--primaryColor);
+    color: var(--primaryTxtColor);
+}
+
+.kanban-board {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(220px, 1fr));
+    gap: var(--smSpacing);
+    align-items: start;
+    overflow-x: auto;
+    padding-bottom: 10px;
+}
+
+@media (max-width: 1100px) {
+    .kanban-board {
+        grid-template-columns: repeat(5, 260px);
+    }
+}
+
+.kanban-column {
+    background: var(--surfaceAlt1Color);
+    border: var(--borderWidth) solid var(--borderLightColor);
+    border-radius: var(--borderRadius);
+    min-height: 220px;
+    transition: background var(--animationSpeed), border-color var(--animationSpeed);
+}
+
+.kanban-column.drag-over {
+    background: var(--surfaceInfoColor);
+    border-color: var(--infoColor);
+}
+
+.kanban-column-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border-bottom: var(--borderWidth) solid var(--borderLightColor);
+    font-weight: 600;
+}
+
+.kanban-column-header .count {
+    color: var(--surfaceTxtHintColor);
+    font-size: var(--smFontSize);
+}
+
+.status-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--surfaceAlt5Color);
+}
+
+.status-dot.status-backlog { background: #8a8f98; }
+.status-dot.status-todo { background: #7445FF; }
+.status-dot.status-in_progress { background: #e5a4a4; }
+.status-dot.status-review { background: var(--warningColor); }
+.status-dot.status-done { background: var(--successColor); }
+
+.kanban-column-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+}
+
+.kanban-empty {
+    padding: 20px 10px;
+    text-align: center;
+    color: var(--surfaceTxtHintColor);
+    font-size: var(--smFontSize);
+    border: 1px dashed var(--borderColor);
+    border-radius: var(--smBorderRadius);
+}
+
+.kanban-task-wrapper {
+    cursor: grab;
+}
+
+.kanban-task-wrapper:active {
+    cursor: grabbing;
+}
+
+.task-card {
+    background: var(--surfaceColor);
+    border: var(--borderWidth) solid var(--borderLightColor);
+    border-radius: var(--smBorderRadius);
+    padding: 12px;
+    box-shadow: var(--boxShadow);
+    cursor: pointer;
+    transition: transform var(--animationSpeed), border-color var(--animationSpeed);
+}
+
+.task-card:hover {
+    border-color: var(--borderFocusColor);
+    transform: translateY(-1px);
+}
+
+.task-card-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: var(--smFontSize);
+}
+
+.task-type-icon {
+    display: inline-flex;
+    color: var(--infoColor);
+}
+
+.task-number {
+    color: var(--surfaceTxtHintColor);
+    font-family: var(--monospaceFontFamily);
+    font-size: 12px;
+}
+
+.task-priority {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    text-transform: capitalize;
+    font-size: 12px;
+}
+
+.priority-low { color: var(--surfaceTxtHintColor); }
+.priority-medium { color: #2b7ab8; }
+.priority-high { color: var(--warningColor); }
+.priority-urgent { color: var(--dangerColor); font-weight: bold; }
+
+.task-card-title {
+    line-height: 1.35;
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.task-card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.task-labels {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.task-label {
+    padding: 1px 7px;
+    border-radius: 20px;
+    font-size: 11px;
+    color: #fff;
+    background: var(--labelColor, #888);
+}
+
+.task-due {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--surfaceTxtHintColor);
+}
+
+.task-due.overdue {
+    color: var(--dangerColor);
+}
+
+.task-type-badge,
+.task-status-badge {
+    text-transform: capitalize;
+    padding: 2px 8px;
+    border-radius: 20px;
+    background: var(--surfaceAlt3Color);
+    font-size: 12px;
+}
+
+.tasks-filters {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: var(--spacing);
+}
+
+.tasks-search {
+    flex: 1;
+    min-width: 220px;
+}
+
+.tasks-table td {
+    vertical-align: middle;
+}
+
+.milestones-view {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: var(--spacing);
+}
+
+.milestone-card {
+    background: var(--surfaceColor);
+    border: var(--borderWidth) solid var(--borderLightColor);
+    border-radius: var(--borderRadius);
+    padding: var(--spacing);
+    box-shadow: var(--boxShadow);
+}
+
+.milestone-card-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.milestone-card-header i {
+    color: var(--infoColor);
+}
+
+.milestone-progress {
+    position: relative;
+    height: 22px;
+    border-radius: 20px;
+    background: var(--surfaceAlt3Color);
+    overflow: hidden;
+    margin-bottom: 14px;
+}
+
+.milestone-progress-bar {
+    height: 100%;
+    background: var(--infoColor);
+    transition: width 0.3s;
+}
+
+.milestone-progress span {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--surfaceTxtColor);
+}
+
+.milestone-task {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    font-size: var(--smFontSize);
+}
+
+.milestone-task i {
+    color: var(--successColor);
+}
+
+.task-commit-badge,
+.task-discussion-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 1px 6px;
+    border-radius: 20px;
+    background: var(--surfaceAlt2Color);
+    color: var(--surfaceTxtHintColor);
+    font-size: 11px;
+    font-family: var(--monospaceFontFamily);
+}
+
+.task-upsert-modal {
+    max-width: 760px;
+}
+
+.task-comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.task-comment-item {
+    background: var(--surfaceAlt1Color);
+    border: var(--borderWidth) solid var(--borderLightColor);
+    border-radius: var(--smBorderRadius);
+    padding: 10px 12px;
+}
+
+.task-comment-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.task-comment-composer {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+

@@ -1,0 +1,27 @@
+{
+    "name": "doodlebook-ui",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "typecheck": "tsc --noEmit",
+        "build": "vite build"
+    },
+    "dependencies": {
+        "@moonwitness/assets": "15.1.1",
+        "@moonwitness/ui": "15.1.1",
+        "dompurify": "^3.4.0",
+        "markdown-it": "^15.0.3",
+        "pocketbase": "^0.29.0",
+        "radix-ui": "^1.6.7",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0"
+    },
+    "devDependencies": {
+        "@types/react": "^19.0.10",
+        "@types/react-dom": "^19.0.4",
+        "@vitejs/plugin-react": "^5.0.0",
+        "typescript": "^5.8.3",
+        "vite": "^8.0.0"
+    }
+}

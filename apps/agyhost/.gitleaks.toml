@@ -1,0 +1,16 @@
+title = "mw-agyhost gitleaks configuration"
+
+# Extend gitleaks' built-in rule set so documentation and dependency
+# manifests are scanned with the same secret detectors as source code.
+[extend]
+useDefault = true
+
+[allowlist]
+description = """
+Only exempt this config file itself: its regex patterns otherwise look like
+secrets to generic detectors. No path classes (markdown, go.sum) are exempt;
+real secrets committed anywhere, including docs, must be reported.
+"""
+paths = [
+  '^\.gitleaks\.toml$',
+]

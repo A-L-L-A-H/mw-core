@@ -1,0 +1,145 @@
+{
+  "$schema": "../../task/task.schema.json",
+  "version": "1.0.0",
+  "id": "workflow-n8n-powerups",
+  "folder": "20261209-173000-workflow-n8n-powerups",
+  "order": 3,
+  "title": "Power-up Workflow Engine ala n8n (Secrets Vault, Webhook Response, PB Query, Loop/Delay, Preset & Canvas UX)",
+  "description": "Meningkatkan workflow engine dan editor visual DoodleBook mendekati kemampuan penuh n8n: manajemen secret terenkripsi/terproteksi per project, custom HTTP webhook response, node Delay/Split Loop/PocketBase Query/Chat Webhook (Slack/Discord/Telegram), undo/redo canvas, serta re-run eksekusi.",
+  "status": "completed",
+  "priority": "medium",
+  "estimatedEffort": "l",
+  "autonomous": true,
+  "createdAt": "2026-12-09T17:30:00Z",
+  "dependencies": [
+    "20261209-171500-live-verification-build"
+  ],
+  "relatedFiles": {
+    "create": [
+      "migrations/1794000005_workflow_secrets.go",
+      "ui/src/workflows/workflowSecretsModal.js"
+    ],
+    "modify": [
+      "hooks/workflows.go",
+      "hooks/quickMaintainerCheck.go",
+      "ui/src/main.js",
+      "ui/src/workflows/workflowNodeModal.js",
+      "ui/src/workflows/pageWorkflows.js",
+      "ui/src/workflows/pageWorkflowEditor.js",
+      "ui/src/css/workflows.css",
+      "api_workflows_test.go"
+    ],
+    "reuse": [
+      "hooks/workflows.go",
+      "ui/src/workflows/workflowNodeModal.js",
+      "ui/src/base/modal.js",
+      "ui/src/base/codeEditor.js"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T3.1",
+      "title": "Koleksi workflowSecrets per Project & Injeksi $secrets di Engine",
+      "scope": "migration",
+      "status": "completed",
+      "details": "Buat koleksi workflowSecrets (project, key, value, description) khusus maintainer dengan proteksi QuickMaintainerCheck, lalu injeksikan map $secrets ke template {{$secrets.KEY}} dan Goja VM di hooks/workflows.go.",
+      "targetFiles": [
+        "migrations/1794000005_workflow_secrets.go",
+        "hooks/quickMaintainerCheck.go",
+        "hooks/workflows.go"
+      ],
+      "reusableSymbols": [
+        "hooks.QuickMaintainerCheck",
+        "hooks.Workflows"
+      ],
+      "subtasks": [
+        "Tambahkan koleksi workflowSecrets dengan unique index (project, key) dan rule maintainer-only",
+        "Muat secrets milik workflow.project saat executeWorkflow dan resolve {{$secrets.KEY}} + Goja vm.Set('$secrets', ...)"
+      ]
+    },
+    {
+      "id": "T3.2",
+      "title": "Node Engine Baru: Webhook Response, Delay, Split/Loop, PB Query & Chat Notifier",
+      "scope": "backend",
+      "status": "completed",
+      "details": "Tambahkan tipe node node_webhook_response (mengembalikan custom statusCode & JSON body ke pemanggil webhook), node_delay (tunggu N detik dengan batas aman), node_split_items (iterasi array output ke node lanjutan), node_pb_query (ambil record project-scoped), dan node_chat_webhook (Slack/Discord/Telegram).",
+      "targetFiles": [
+        "hooks/workflows.go"
+      ],
+      "reusableSymbols": [
+        "runWorkflowNode",
+        "renderTemplate",
+        "executeWorkflow"
+      ],
+      "subtasks": [
+        "Implementasikan node_webhook_response dan kembalikan response kustom di webhookHandler bila tersedia",
+        "Implementasikan node_delay (maksimal 30 detik per node)",
+        "Implementasikan node_split_items agar tiap elemen array diproses oleh node downstream",
+        "Implementasikan node_pb_query (read-only query ke tasks/discussions/milestones/repositories project)",
+        "Implementasikan node_chat_webhook dengan format payload otomatis Slack, Discord, atau Telegram Bot"
+      ]
+    },
+    {
+      "id": "T3.3",
+      "title": "Endpoint Re-run Execution & Modal Manajemen Secrets + Node Inspector Baru",
+      "scope": "frontend",
+      "status": "completed",
+      "details": "Tambahkan endpoint POST /api/workflows/rerun/{executionId} yang mengulang eksekusi memakai inputPayload lama, UI modal Secrets di pageWorkflows.js, konfigurasi node baru di workflowNodeModal.js, serta Undo/Redo & keyboard shortcuts (Ctrl+Z, Delete) di pageWorkflowEditor.js.",
+      "targetFiles": [
+        "hooks/workflows.go",
+        "ui/src/workflows/workflowSecretsModal.js",
+        "ui/src/workflows/workflowNodeModal.js",
+        "ui/src/workflows/pageWorkflows.js",
+        "ui/src/workflows/pageWorkflowEditor.js",
+        "ui/src/css/workflows.css"
+      ],
+      "reusableSymbols": [
+        "app.modals.open",
+        "app.components.select",
+        "app.components.codeEditor"
+      ],
+      "subtasks": [
+        "Buat workflowSecretsModal.js untuk tambah/hapus secret per project",
+        "Daftarkan node baru di nodeCatalog & configFields pada workflowNodeModal.js",
+        "Tambahkan history stack Undo/Redo (Ctrl+Z / Ctrl+Y) dan tombol Delete key pada node terpilih di pageWorkflowEditor.js",
+        "Tambahkan tombol Re-run di daftar execution pageWorkflows.js"
+      ]
+    },
+    {
+      "id": "T3.4",
+      "title": "Pengujian Unit & API untuk Secrets, Split Loop, PB Query & Webhook Response",
+      "scope": "test",
+      "status": "completed",
+      "details": "Perluas api_workflows_test.go untuk menguji keamanan workflowSecrets (non-maintainer ditolak), injeksi {{$secrets.TOKEN}}, custom webhook response status/body, node_split_items, serta re-run execution.",
+      "targetFiles": [
+        "api_workflows_test.go"
+      ],
+      "reusableSymbols": [
+        "seedWorkflowApp",
+        "setupMigratedTestApp"
+      ],
+      "subtasks": [
+        "Test non-maintainer tidak bisa list/view/create workflowSecrets",
+        "Test webhook mengembalikan custom JSON & status dari node_webhook_response",
+        "Test node_split_items menjalankan node lanjutan sejumlah elemen array"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "Secret per project hanya dapat diakses maintainer dan terbaca di {{$secrets.*}} maupun Goja $secrets",
+    "Webhook endpoint mengembalikan body/status dari node_webhook_response jika node tersebut ada di graph",
+    "Editor canvas mendukung Undo/Redo, shortcut Delete, dan seluruh node baru terkonfigurasi lewat modal",
+    "Seluruh test di api_workflows_test.go lulus"
+  ],
+  "verification": {
+    "commands": [
+      "cd ui && bun run build",
+      "go test -run TestWorkflow -v .",
+      "go test ./..."
+    ],
+    "manualChecks": [
+      "Buat secret DUMMY_TOKEN, pakai di HTTP Request atau JS node, lalu jalankan Test run",
+      "Uji tombol Undo/Redo setelah memindahkan atau menghapus node"
+    ]
+  }
+}

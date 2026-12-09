@@ -1,0 +1,87 @@
+{
+  "$schema": "../../task/checklist.schema.json",
+  "groupId": "task-notifications-and-commit-ui",
+  "updatedAt": "2026-12-09T17:20:00Z",
+  "items": [
+    {
+      "id": "C2.1",
+      "taskId": "T2.1",
+      "step": "Buat migrasi taskNotifications dan view collection projectTaskStats",
+      "file": "migrations/1794000004_task_notifications_and_stats.go",
+      "status": "completed",
+      "verifyCommand": "go run ./apps/server/cmd/doodlebook --dir /tmp/db-check migrate up"
+    },
+    {
+      "id": "C2.2",
+      "taskId": "T2.2",
+      "step": "Tambahkan hook pembuatan notifikasi task di notificationsCreate.go",
+      "file": "hooks/notificationsCreate.go",
+      "status": "completed",
+      "verifyCommand": "go build ./..."
+    },
+    {
+      "id": "C2.3",
+      "taskId": "T2.2",
+      "step": "Update notificationsProcess.go untuk include taskNotifications di batch email",
+      "file": "hooks/notificationsProcess.go",
+      "status": "completed",
+      "verifyCommand": "go build ./..."
+    },
+    {
+      "id": "C2.4",
+      "taskId": "T2.2",
+      "step": "Update email template hooks/templates/notifications.html untuk task notifications",
+      "file": "hooks/templates/notifications.html",
+      "status": "completed",
+      "verifyCommand": "go build ./..."
+    },
+    {
+      "id": "C2.5",
+      "taskId": "T2.3",
+      "step": "Integrasikan taskNotifications di store.js (load + realtime)",
+      "file": "ui/src/store.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C2.6",
+      "taskId": "T2.3",
+      "step": "Update bell dropdown authButton.js untuk menampilkan task notifications",
+      "file": "ui/src/base/authButton.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C2.7",
+      "taskId": "T2.4",
+      "step": "Update taskCard.js - klik commitRef buka CommitDiffModal",
+      "file": "ui/src/tasks/taskCard.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C2.8",
+      "taskId": "T2.4",
+      "step": "Update taskUpsertModal.js - klik commitRef buka CommitDiffModal",
+      "file": "ui/src/tasks/taskUpsertModal.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C2.9",
+      "taskId": "T2.4",
+      "step": "Update projectsList.js - tampilkan totalOpenTasks dari projectTaskStats",
+      "file": "ui/src/home/projectsList.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C2.10",
+      "taskId": "T2.5",
+      "step": "Tulis dan jalankan api_taskNotifications_test.go",
+      "file": "api_taskNotifications_test.go",
+      "status": "completed",
+      "verifyCommand": "go test -run TestTaskNotifications -v ."
+    }
+  ]
+}

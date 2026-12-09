@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.repository }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: [self-hosted, linux, X64, default]
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Optional release state validation
+        run: |
+          if [ -f scripts/ci/check-release-state.mjs ]; then
+            node scripts/ci/check-release-state.mjs
+          fi
+
+      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      - name: Enable auto-merge on release-please PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          pr_num="$(gh pr list --repo "$GH_REPO" --base main --head release-please--branches--main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$pr_num" ]; then
+            gh pr merge "$pr_num" --repo "$GH_REPO" --auto --squash || true
+            for _ in $(seq 1 12); do
+              pr_state="$(gh pr view "$pr_num" --repo "$GH_REPO" --json state --jq .state)"
+              if [ "$pr_state" = "MERGED" ]; then
+                gh workflow run ci.yml --repo "$GH_REPO" --ref main || true
+                gh workflow run release.yml --repo "$GH_REPO" --ref main || true
+                break
+              fi
+              sleep 10
+            done
+          fi
+
+  docker-publish:
+    name: Build & Publish Container Image to GHCR
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created && hashFiles('Dockerfile') != '' }}
+    runs-on: [self-hosted, linux, X64, default]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Compute lowercase repository name for OCI registry
+        id: oci
+        shell: bash
+        run: |
+          repo_lower="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+          echo "image_base=ghcr.io/${repo_lower}" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f7ce87c1d6bead3e36075b2ce75da1f6cc28aaca
+
+      - name: Build and push container image
+        uses: docker/build-push-action@471d1dc4e07e5cdedd4c2171150001c434f0b7a4
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.oci.outputs.image_base }}:${{ needs.release-please.outputs.tag_name }}
+            ${{ steps.oci.outputs.image_base }}:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.release-please.outputs.tag_name }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+  deploy-production:
+    name: Trigger Coolify production deploy
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created }}
+    runs-on: [self-hosted, linux, X64, default]
+    steps:
+      - name: Trigger Coolify webhook when configured
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          if [ -z "${COOLIFY_WEBHOOK_URL:-}" ]; then
+            echo "COOLIFY_WEBHOOK_URL not configured — skipping production webhook."
+            exit 0
+          fi
+          curl --fail --silent --show-error --request POST \
+            ${COOLIFY_TOKEN:+-H "Authorization: Bearer ${COOLIFY_TOKEN}"} \
+            "$COOLIFY_WEBHOOK_URL"

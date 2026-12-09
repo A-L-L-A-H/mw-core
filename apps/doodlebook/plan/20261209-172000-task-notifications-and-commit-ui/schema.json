@@ -1,0 +1,50 @@
+{
+  "$schema": "../../task/schema-spec.schema.json",
+  "groupId": "task-notifications-and-commit-ui",
+  "migrations": ["migrations/1794000004_task_notifications_and_stats.go"],
+  "collections": [
+    {
+      "name": "taskNotifications",
+      "id": "pbc_dlbk_task_notifications",
+      "operation": "create",
+      "fields": [
+        { "name": "user", "type": "relation", "required": true, "targetCollection": "_pb_users_auth_" },
+        { "name": "task", "type": "relation", "required": true, "targetCollection": "pbc_dlbk_tasks" },
+        { "name": "taskComment", "type": "relation", "required": false, "targetCollection": "pbc_dlbk_task_comments" },
+        { "name": "reason", "type": "select", "required": true, "values": ["assigned", "mentioned", "commented"] },
+        { "name": "read", "type": "bool", "required": false },
+        { "name": "processed", "type": "bool", "required": false }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_dlbk_task_notif_user ON taskNotifications (user, read)"
+      ],
+      "rules": {
+        "list": "user = @request.auth.id",
+        "view": "user = @request.auth.id",
+        "create": null,
+        "update": "user = @request.auth.id && @request.body.user:changed = false && @request.body.task:changed = false",
+        "delete": "user = @request.auth.id"
+      }
+    },
+    {
+      "name": "projectTaskStats",
+      "id": "pbc_dlbk_project_task_stats",
+      "operation": "create",
+      "fields": [
+        { "name": "project", "type": "relation", "required": true, "targetCollection": "pbc_484305853" },
+        { "name": "totalOpenTasks", "type": "number", "required": false },
+        { "name": "totalActiveWorkflows", "type": "number", "required": false }
+      ],
+      "rules": {
+        "list": "",
+        "view": "",
+        "create": null,
+        "update": null,
+        "delete": null
+      }
+    }
+  ],
+  "endpoints": [],
+  "workflowTriggers": [],
+  "workflowNodes": []
+}

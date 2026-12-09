@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Settings · AGY Host</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="settings" data-csrf-token="__AGY_CSRF_TOKEN__">
+<header><img class="brand-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWQ9InRpdGxlIGRlc2MiPjx0aXRsZSBpZD0idGl0bGUiPkFHWSBIb3N0IEFzc2lzdGFudCBsb2dvPC90aXRsZT48ZGVzYyBpZD0iZGVzYyI+QSByb3VuZGVkIHNxdWFyZSB3aXRoIGEgaG9zdCB0b3dlciwgbGluayBub2RlLCBhbmQgYXNzaXN0YW50IHNwYXJrLjwvZGVzYz48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxMiIgZmlsbD0iIzE0MWIzMCIgc3Ryb2tlPSIjOWVjYmZmIiBzdHJva2Utd2lkdGg9IjMiLz48cmVjdCB4PSIxMyIgeT0iMTQiIHdpZHRoPSIyNiIgaGVpZ2h0PSIzNiIgcng9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U4ZWVmYyIgc3Ryb2tlLXdpZHRoPSIzIi8+PGNpcmNsZSBjeD0iMjYiIGN5PSIyMiIgcj0iMi41IiBmaWxsPSIjN2VlMmE4Ii8+PHBhdGggZD0iTTE5IDQyaDE0IiBzdHJva2U9IiNlOGVlZmMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSIyNCIgcj0iNiIgZmlsbD0iIzllY2JmZiIvPjxwYXRoIGQ9Ik0zOSAyNGgzIiBzdHJva2U9IiM5ZWNiZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTQ4IDQ2bDIuNCA1LjEgNS42LjgtNCA0IC45IDUuNi00LjktMi42LTQuOSAyLjYuOS01LjYtNC00IDUuNi0uOHoiIGZpbGw9IiNmZmQ0NzkiLz48L3N2Zz4=" alt="AGY Host Assistant logo" width="28" height="28"><h1>Settings</h1><nav aria-label="Primary"><a href="/chat">Chat</a> <a href="/integrations">Integrations</a> <a href="/approvals">Approvals</a> <a href="/report">Report</a> <a href="/settings">Settings</a> <a href="/mesh">Mesh</a> <a href="/doctor">Doctor</a></nav></header>
+<main id="settings-page" aria-labelledby="settings-heading">
+<h2 id="settings-heading">Safety</h2>
+<section aria-labelledby="kill-switch-heading">
+<h3 id="kill-switch-heading">Kill Switch</h3>
+<p id="kill-switch-description">The kill switch stops every mutation and discovery action immediately. Toggling it is a Tier 2 action: it needs a typed plan created by the approval broker and an explicit one-time confirmation. A boolean-only request is rejected.</p>
+<p class="status status-degraded" id="kill-switch-state" data-state="unknown" role="status" aria-live="polite">Kill Switch: Unknown</p>
+<form id="kill-switch-form" aria-label="Kill switch control">
+<label for="kill-switch-input">Engage kill switch</label>
+<input type="checkbox" id="kill-switch-input" name="kill-switch" aria-describedby="kill-switch-description">
+<button type="submit" id="kill-switch-submit">Request kill switch change</button>
+</form>
+<p id="kill-switch-feedback" role="status" aria-live="polite" class="muted">No pending kill switch request.</p>
+<section aria-labelledby="pending-approval-heading">
+<h4 id="pending-approval-heading">Pending approval</h4>
+<p id="kill-switch-approval" class="muted">No pending kill switch plan.</p>
+<label for="kill-switch-confirm" id="kill-switch-confirm-label" hidden>Type CONFIRM to approve</label>
+<input type="text" id="kill-switch-confirm" name="confirm" autocomplete="off" spellcheck="false" aria-labelledby="kill-switch-confirm-label" hidden>
+<button type="button" id="kill-switch-approve" hidden>Approve and apply</button>
+</section>
+</section>
+<section aria-labelledby="posture-heading">
+<h3 id="posture-heading">Posture</h3>
+<p>Default posture is <strong>local-first, read-only, egress deny</strong>. Remote endpoints are refused; all listeners bind to 127.0.0.1 only.</p>
+<dl class="settings-facts">
+<dt>Safety tier</dt><dd id="settings-safety-tier">Loading the local configuration…</dd>
+<dt>Egress</dt><dd id="settings-egress">Loading the local configuration…</dd>
+<dt>Data directory</dt><dd id="settings-data-dir">Loading the local configuration…</dd>
+<dt>Report schedule</dt><dd id="settings-report-schedule">Loading the local configuration…</dd>
+<dt>Chat backend</dt><dd id="settings-chat-backend">Loading the local configuration…</dd>
+<dt>Theme preference</dt><dd id="settings-theme">Loading the local configuration…</dd>
+</dl>
+<p id="settings-config-status" class="muted" role="status" aria-live="polite">Loading host configuration…</p>
+</section>
+
+<hr class="section-divider" aria-hidden="true">
+
+<h2 id="chat-heading">Chat &amp; Backend</h2>
+<section aria-labelledby="chat-backend-heading">
+<h3 id="chat-backend-heading">Chat Backend</h3>
+<p>Select the LLM backend for chat. This panel is informational in this build: the backend is read at startup from the local configuration, so change it on the host that runs the daemon and restart.</p>
+<fieldset id="chat-backend-fieldset" disabled>
+<legend>Backend</legend>
+<label><input type="radio" name="chat-backend" value="doodlebook"> Doodlebook AI Router (primary local router)</label>
+<label><input type="radio" name="chat-backend" value="ollama"> Ollama</label>
+<label><input type="radio" name="chat-backend" value="lmstudio"> LM Studio</label>
+<label><input type="radio" name="chat-backend" value="magpie"> Magpie (legacy fallback)</label>
+<label><input type="radio" name="chat-backend" value="none"> None (disabled)</label>
+</fieldset>
+<fieldset id="ollama-config" hidden disabled>
+<legend>Ollama Configuration</legend>
+<label>Base URL: <input type="url" id="ollama-url" placeholder="http://localhost:11434" required></label>
+<label>Default Model: <input type="text" id="ollama-model" placeholder="llama3.2"></label>
+</fieldset>
+<fieldset id="lmstudio-config" hidden disabled>
+<legend>LM Studio Configuration</legend>
+<label>Base URL: <input type="url" id="lmstudio-url" placeholder="http://localhost:1234/v1" required></label>
+<label>Default Model: <input type="text" id="lmstudio-model" placeholder="auto-detect"></label>
+</fieldset>
+<p id="chat-backend-feedback" class="muted" role="status" aria-live="polite">Backend changes require a restart with the updated local configuration.</p>
+</section>
+
+<section aria-labelledby="chat-history-heading">
+<h3 id="chat-history-heading">Chat History</h3>
+<p>Chat sessions are stored locally as JSONL in <code>%LOCALAPPDATA%\AGY Host\state\chat-history.jsonl</code> (max 50 sessions). Secrets are redacted automatically.</p>
+<ul id="chat-history-list" class="cards" role="list" aria-label="Saved chat sessions"></ul>
+<p id="chat-history-feedback" class="muted" role="status" aria-live="polite"></p>
+</section>
+
+<hr class="section-divider" aria-hidden="true">
+
+<h2 id="ui-heading">UI &amp; Behavior</h2>
+<section aria-labelledby="theme-heading">
+<h3 id="theme-heading">Theme</h3>
+<fieldset>
+<legend>Color scheme</legend>
+<label><input type="radio" name="theme" value="system" checked> System (auto)</label>
+<label><input type="radio" name="theme" value="light"> Light</label>
+<label><input type="radio" name="theme" value="dark"> Dark</label>
+</fieldset>
+<button type="button" id="theme-save" class="btn-primary">Save Theme</button>
+<p id="theme-feedback" class="muted" role="status" aria-live="polite">Theme changes apply immediately and are remembered on this device.</p>
+</section>
+
+<section aria-labelledby="quiet-hours-heading">
+<h3 id="quiet-hours-heading">Quiet Hours</h3>
+<p>Quiet hours are not enforced by this build yet; the daemon reads them from the local configuration once notification scheduling ships.</p>
+<fieldset disabled>
+<legend>Quiet hours schedule</legend>
+<label>
+<input type="checkbox" id="quiet-hours-enable"> Enable quiet hours
+</label>
+<label>Start: <input type="time" id="quiet-hours-start" value="22:00"></label>
+<label>End: <input type="time" id="quiet-hours-end" value="07:00"></label>
+</fieldset>
+<button type="button" id="quiet-hours-save" class="btn-primary" disabled>Save Quiet Hours (not yet enforced)</button>
+</section>
+
+<section aria-labelledby="autostart-heading">
+<h3 id="autostart-heading">Autostart</h3>
+<p>Autostart is opt-in at install time. The installer offers the choice; this build never writes a Run key silently and the tray does not enable it for you.</p>
+<fieldset disabled>
+<legend>Autostart preference</legend>
+<label>
+<input type="checkbox" id="autostart-enable"> Launch AGY Host at Windows sign-in
+</label>
+</fieldset>
+<button type="button" id="autostart-save" class="btn-primary" disabled>Autostart is set by the installer</button>
+<p id="autostart-feedback" class="muted" role="status" aria-live="polite"></p>
+</section>
+
+<hr class="section-divider" aria-hidden="true">
+
+<h2 id="update-heading">Updates</h2>
+<section aria-labelledby="update-channel-heading">
+<h3 id="update-channel-heading">Update Channel</h3>
+<p>Choose how frequently you receive updates. Stable receives production releases only. Beta includes pre-release builds. The auto-updater is not wired in this build, so the choice is informational.</p>
+<fieldset disabled>
+<legend>Release channel</legend>
+<label><input type="radio" name="update-channel" value="stable" checked> Stable</label>
+<label><input type="radio" name="update-channel" value="beta"> Beta</label>
+</fieldset>
+<button type="button" id="update-channel-save" class="btn-primary" disabled>Update channel (auto-updater not shipped)</button>
+</section>
+
+</main>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

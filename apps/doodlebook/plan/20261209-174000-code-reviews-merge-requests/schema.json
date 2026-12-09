@@ -1,0 +1,78 @@
+{
+  "$schema": "../../task/schema-spec.schema.json",
+  "groupId": "code-reviews-merge-requests",
+  "migrations": ["migrations/1794000006_reviews.go"],
+  "collections": [
+    {
+      "name": "projects",
+      "operation": "update",
+      "fields": [
+        { "name": "reviewsCounter", "type": "number", "required": false }
+      ],
+      "rules": {}
+    },
+    {
+      "name": "reviews",
+      "id": "pbc_dlbk_reviews",
+      "operation": "create",
+      "fields": [
+        { "name": "project", "type": "relation", "required": true, "targetCollection": "pbc_484305853" },
+        { "name": "repository", "type": "relation", "required": true, "targetCollection": "pbc_1354398535" },
+        { "name": "author", "type": "relation", "required": true, "targetCollection": "_pb_users_auth_" },
+        { "name": "linkedTask", "type": "relation", "required": false, "targetCollection": "pbc_dlbk_tasks" },
+        { "name": "sourceBranch", "type": "text", "required": true },
+        { "name": "targetBranch", "type": "text", "required": true },
+        { "name": "title", "type": "text", "required": true },
+        { "name": "description", "type": "text", "required": false },
+        { "name": "status", "type": "select", "required": true, "values": ["open", "merged", "closed"] },
+        { "name": "mergeCommit", "type": "text", "required": false },
+        { "name": "mergedBy", "type": "relation", "required": false, "targetCollection": "_pb_users_auth_" }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_dlbk_reviews_project_status ON reviews (project, status)"
+      ],
+      "rules": {
+        "list": "repository.private = false || @request.auth.maintainers_via_user.id ?!= \"\"",
+        "view": "repository.private = false || @request.auth.maintainers_via_user.id ?!= \"\"",
+        "create": "@request.auth.id != \"\" && @request.body.author = @request.auth.id",
+        "update": "@request.auth.maintainers_via_user.id ?!= \"\" || author = @request.auth.id",
+        "delete": "@request.auth.maintainers_via_user.id ?!= \"\""
+      }
+    },
+    {
+      "name": "reviewComments",
+      "id": "pbc_dlbk_review_comments",
+      "operation": "create",
+      "fields": [
+        { "name": "review", "type": "relation", "required": true, "targetCollection": "pbc_dlbk_reviews" },
+        { "name": "author", "type": "relation", "required": true, "targetCollection": "_pb_users_auth_" },
+        { "name": "filePath", "type": "text", "required": false },
+        { "name": "line", "type": "number", "required": false },
+        { "name": "content", "type": "text", "required": true }
+      ],
+      "rules": {
+        "list": "review.repository.private = false || @request.auth.maintainers_via_user.id ?!= \"\"",
+        "view": "review.repository.private = false || @request.auth.maintainers_via_user.id ?!= \"\"",
+        "create": "@request.auth.id != \"\" && @request.body.author = @request.auth.id",
+        "update": "author = @request.auth.id || @request.auth.maintainers_via_user.id ?!= \"\"",
+        "delete": "author = @request.auth.id || @request.auth.maintainers_via_user.id ?!= \"\""
+      }
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/reviews/{reviewId}/diff",
+      "auth": "public",
+      "summary": "Mengembalikan daftar file berubah dan unified diff antara targetBranch dan sourceBranch"
+    },
+    {
+      "method": "POST",
+      "path": "/api/reviews/{reviewId}/merge",
+      "auth": "maintainer",
+      "summary": "Melakukan merge branch ke targetBranch pada repo Git di disk, menutup linkedTask jika ada, dan memicu review_merged"
+    }
+  ],
+  "workflowTriggers": ["review_created", "review_merged"],
+  "workflowNodes": []
+}
