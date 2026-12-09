@@ -1,0 +1,23 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "mw-core",
+  "role": "application",
+  "managed": true,
+  "branch": "dev",
+  "github": "A-L-L-A-H/mw-core",
+  "domains": [
+    "doodlebook.apps.e-isp.id",
+    "isp.apps.e-isp.id"
+  ],
+  "composeFile": "Dockerfile.doodlebook",
+  "consumer": true,
+  "stack": [],
+  "gates": {
+    "contract": true,
+    "lint": true,
+    "format": true,
+    "test": true
+  },
+  "generatedBy": "tools/sync-repo-contracts.mjs",
+  "generatedAt": "2026-12-09T21:56:14.206Z"
+}
