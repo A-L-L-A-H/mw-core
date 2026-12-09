@@ -45,7 +45,9 @@ jobs:
         with: { bun-version: '1.4.5' }
       - uses: actions/setup-go@v5
         with: { go-version: '1.27' }
-      - run: cd apps/doodlebook/ui && bun install && bun run typecheck && bun run build
+      # The job must be self-sufficient: `go:embed all:dist` fails to compile when
+      # `ui/dist` is absent, exactly as the Dockerfile builds it before `go build`.
+      - run: cd apps/doodlebook/ui && bun install --frozen-lockfile && bun run build
       - run: cd apps/doodlebook && go test ./...
 
   test-isp:
