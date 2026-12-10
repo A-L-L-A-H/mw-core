@@ -120,6 +120,7 @@ export function AppShell({ children }: { readonly children: ReactNode }) {
                         {rbac.role.toUpperCase()}
                     </Badge>
 
+                    {!activeProject && navItem("Organization", <UsersIcon style={ico} aria-hidden="true" />, "/org")}
                     {!activeProject && rbac.permissions.canViewWebhooks && navItem("Webhooks", <BoltIcon style={ico} aria-hidden="true" />, "/webhooks")}
                     {!activeProject && rbac.permissions.canManageIdentity && navItem("Identity", <SecurityIcon style={ico} aria-hidden="true" />, "/identity")}
 

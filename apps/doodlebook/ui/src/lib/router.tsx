@@ -50,6 +50,7 @@ export function Link({ href, className, children, onClick }: LinkProps) {
 
 export type RouteMatch =
     | { kind: "home" }
+    | { kind: "org" }
     | { kind: "settings" }
     | { kind: "webhooks" }
     | { kind: "identity" }
@@ -61,6 +62,7 @@ const PROJECT_SECTIONS = new Set(["reviews", "tasks", "discussions", "workflows"
 export function parseRoute(pathname: string): RouteMatch {
     const parts = pathname.split("/").filter(Boolean).map((p) => decodeURIComponent(p));
     if (parts.length === 0) return { kind: "home" };
+    if (parts[0] === "org") return { kind: "org" };
     if (parts[0] === "settings") return { kind: "settings" };
     if (parts[0] === "webhooks") return { kind: "webhooks" };
     if (parts[0] === "identity") return { kind: "identity" };

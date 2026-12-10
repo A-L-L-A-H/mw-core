@@ -11,6 +11,7 @@ import { CodePage } from "./pages/CodePage";
 import { DiscussionsPage } from "./pages/DiscussionsPage";
 import { HomePage } from "./pages/HomePage";
 import { IdentityPage } from "./pages/IdentityPage";
+import { OrgPage } from "./pages/OrgPage";
 import { ReviewsPage } from "./pages/ReviewsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { TasksPage } from "./pages/TasksPage";
@@ -38,6 +39,7 @@ function RouteView() {
     }, [match.kind === "project" ? match.projectName : match.kind, projects[0]?.name]);
 
     if (match.kind === "home") return <HomePage />;
+    if (match.kind === "org") return <OrgPage />;
     if (match.kind === "settings") return <SettingsPage />;
     if (match.kind === "webhooks") return <WebhooksPage />;
     if (match.kind === "identity") return <IdentityPage />;
