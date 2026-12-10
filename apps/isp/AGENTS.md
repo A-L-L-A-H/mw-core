@@ -15,7 +15,7 @@ mw-isp — Sovereign ISP & RADIUS.
 | Key | Value |
 |---|---|
 | Mode | Autonomous. Zero micro-confirmations on safe tasks. |
-| Repo | `A-L-L-A-H/mw-isp` · branch `main` |
+| Repo | `A-L-L-A-H/mw-isp` · branch `dev` |
 | Stack | Rust |
 | Profile | isp |
 | Loop | `DISCOVER → PLAN → AUDIT → IMPLEMENT → VERIFY → DOCUMENT → PUSH → EVOLVE` |
