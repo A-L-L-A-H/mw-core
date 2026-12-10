@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -35,13 +36,7 @@ func AgentLeases(app core.App) {
 				var globs, deps []string
 				_ = r.UnmarshalJSONField("ownerGlobs", &globs)
 				_ = r.UnmarshalJSONField("dependsOn", &deps)
-				out = append(out, map[string]any{
-					"id": r.Id, "title": r.GetString("title"), "wave": r.GetString("wave"),
-					"status": r.GetString("status"), "priority": r.GetString("priority"),
-					"ownerGlobs": globs, "dependsOn": deps,
-					"leasedBy": r.GetString("leasedBy"), "leaseExpiresAt": r.GetString("leaseExpiresAt"),
-					"proofHash": r.GetString("proofHash"), "commitRef": r.GetString("commitRef"),
-				})
+				out = append(out, taskBoardView(r, globs, deps))
 			}
 			return e.JSON(http.StatusOK, map[string]any{"tasks": out})
 		})
@@ -145,11 +140,15 @@ func AgentLeases(app core.App) {
 
 		g.POST("/complete", func(e *core.RequestEvent) error {
 			var body struct {
-				TaskID       string `json:"taskId"`
-				Agent        string `json:"agent"`
-				VerifyExit   int    `json:"verifyExit"`
-				VerifyOutput string `json:"verifyOutput"`
-				CommitSHA    string `json:"commitSha"`
+				TaskID       string   `json:"taskId"`
+				Agent        string   `json:"agent"`
+				VerifyExit   int      `json:"verifyExit"`
+				VerifyOutput string   `json:"verifyOutput"`
+				CommitSHA    string   `json:"commitSha"`
+				PlanID       string   `json:"planId"`
+				TaskCode     string   `json:"taskCode"`
+				TaskURN      string   `json:"taskUrn"`
+				DiffFiles    []string `json:"diffFiles"`
 			}
 			if err := e.BindBody(&body); err != nil || body.TaskID == "" || body.Agent == "" {
 				return e.BadRequestError("taskId and agent are required", err)
@@ -161,7 +160,13 @@ func AgentLeases(app core.App) {
 			if !HasMinRole(ResolveRequestRole(e, targetRec.GetString("project")), "operator") {
 				return e.ForbiddenError("Operator role required.", nil)
 			}
-			rec, status, msg := CompleteAgentTask(e.App, body.TaskID, body.Agent, body.VerifyExit, body.VerifyOutput, body.CommitSHA)
+			proofCtx := ProofContext{
+				PlanID:    body.PlanID,
+				TaskCode:  body.TaskCode,
+				TaskURN:   body.TaskURN,
+				DiffFiles: body.DiffFiles,
+			}
+			rec, status, msg := CompleteAgentTaskWithProof(e.App, body.TaskID, body.Agent, body.VerifyExit, body.VerifyOutput, body.CommitSHA, proofCtx)
 			if status != http.StatusOK {
 				return e.JSON(status, map[string]any{"error": msg})
 			}
@@ -290,6 +295,13 @@ func ClaimAgentTask(app core.App, taskId, agent string, overrideGlobs []string, 
 
 // CompleteAgentTask enforces verifyExit == 0 proof gate and records an immutable Merkle episode.
 func CompleteAgentTask(app core.App, taskId, agent string, verifyExit int, verifyOutput, commitSha string) (*core.Record, int, string) {
+	return CompleteAgentTaskWithProof(app, taskId, agent, verifyExit, verifyOutput, commitSha, ProofContext{})
+}
+
+// CompleteAgentTaskWithProof is CompleteAgentTask plus the TaskOS proof export: the
+// evidence file of the task is written before the task is recorded as completed, and
+// an existing proof recorded with a different hash refuses the completion with 409.
+func CompleteAgentTaskWithProof(app core.App, taskId, agent string, verifyExit int, verifyOutput, commitSha string, proofCtx ProofContext) (*core.Record, int, string) {
 	if verifyExit != 0 {
 		return nil, http.StatusBadRequest, fmt.Sprintf("proof gate rejected: verifyExit=%d (must be 0)", verifyExit)
 	}
@@ -302,6 +314,14 @@ func CompleteAgentTask(app core.App, taskId, agent string, verifyExit int, verif
 	}
 	sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%s|%s|%s", taskId, agent, commitSha, verifyOutput)))
 	proofHash := hex.EncodeToString(sum[:])
+
+	proofPath, proofCreated, proofErr := WriteTaskProof(rec, agent, verifyExit, commitSha, proofHash, proofCtx)
+	if errors.Is(proofErr, ErrProofConflict) {
+		return nil, http.StatusConflict, "proof refused: " + proofErr.Error()
+	}
+	if proofErr != nil {
+		return nil, http.StatusInternalServerError, "proof export failed: " + proofErr.Error()
+	}
 
 	rec.Set("status", "done")
 	rec.Set("leasedBy", "")
@@ -317,9 +337,15 @@ func CompleteAgentTask(app core.App, taskId, agent string, verifyExit int, verif
 		rec.Set("verifySummary", verifyOutput)
 	}
 	if err := app.Save(rec); err != nil {
+		if proofCreated {
+			RemoveTaskProof(proofPath)
+		}
 		return nil, http.StatusInternalServerError, err.Error()
 	}
-	_, _ = AppendAgentEpisode(app, rec.GetString("project"), taskId, agent, "proof", "Verified completion proof "+proofHash[:12], []string{"proof", rec.GetString("wave")})
+	// An idempotent replay of an already recorded proof does not chain a second episode.
+	if proofCreated || proofPath == "" {
+		_, _ = AppendAgentEpisode(app, rec.GetString("project"), taskId, agent, "proof", "Verified completion proof "+proofHash[:12], []string{"proof", rec.GetString("wave")})
+	}
 	return rec, http.StatusOK, ""
 }
 

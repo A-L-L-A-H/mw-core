@@ -41,26 +41,38 @@ func RolePermissions(role string) map[string]bool {
 	}
 }
 
-func bearerTokenMatches(authHeader, envName string) bool {
+func envTokenMatches(token, envName string) bool {
 	expected := strings.TrimSpace(os.Getenv(envName))
-	if expected == "" {
+	if expected == "" || token == "" {
 		return false
 	}
-	if !strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
-		return false
-	}
-	h1 := sha256.Sum256([]byte(strings.TrimSpace(authHeader[7:])))
+	h1 := sha256.Sum256([]byte(token))
 	h2 := sha256.Sum256([]byte(expected))
 	return subtle.ConstantTimeCompare(h1[:], h2[:]) == 1
 }
 
+// machineToken returns the caller's env token. `X-Doodlebook-Token` is preferred
+// because PocketBase's auth middleware answers 401 to any unparsable
+// `Authorization` header before a route handler runs — so a machine token sent
+// as a bearer there could never reach this check.
+func machineToken(e *core.RequestEvent) string {
+	if token := strings.TrimSpace(e.Request.Header.Get("X-Doodlebook-Token")); token != "" {
+		return token
+	}
+	authHeader := e.Request.Header.Get("Authorization")
+	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
+		return strings.TrimSpace(authHeader[7:])
+	}
+	return ""
+}
+
 // ResolveRequestRole computes the 4-tier RBAC role (owner > admin > operator > viewer > guest).
 func ResolveRequestRole(e *core.RequestEvent, projectId string) string {
-	authHeader := e.Request.Header.Get("Authorization")
-	if bearerTokenMatches(authHeader, "DOODLEBOOK_VAULT_ADMIN_TOKEN") {
+	token := machineToken(e)
+	if envTokenMatches(token, "DOODLEBOOK_VAULT_ADMIN_TOKEN") {
 		return "owner"
 	}
-	if bearerTokenMatches(authHeader, "DOODLEBOOK_AGENT_TOKEN") || bearerTokenMatches(authHeader, "DOODLEBOOK_AI_ROUTER_KEY") {
+	if envTokenMatches(token, "DOODLEBOOK_AGENT_TOKEN") || envTokenMatches(token, "DOODLEBOOK_AI_ROUTER_KEY") {
 		return "operator"
 	}
 	if e.Auth == nil {

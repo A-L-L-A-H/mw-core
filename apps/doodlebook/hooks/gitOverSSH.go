@@ -387,20 +387,9 @@ type repoLoader struct {
 }
 
 func (l *repoLoader) Load(u *url.URL) (storage.Storer, error) {
-	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(parts) < 2 {
-		return nil, errors.New("invalid repo path format")
-	}
-
-	projectName := parts[0]
-	repoName := strings.TrimSuffix(parts[1], ".git")
-
-	repo, err := l.app.FindFirstRecordByFilter("repositories", "project.name={:project} && name={:name}", dbx.Params{
-		"project": projectName,
-		"name":    repoName,
-	})
+	repo, err := findRepoByPath(l.app, u.Path)
 	if err != nil {
-		return nil, fmt.Errorf("unable to find repository %s/%s: %w", projectName, repoName, err)
+		return nil, err
 	}
 
 	baseDir := RepositoriesDir(l.app)

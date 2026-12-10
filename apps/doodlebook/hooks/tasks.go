@@ -38,6 +38,23 @@ func autoincrementTaskId(app core.App) {
 				e.App = txApp
 
 				projectId := e.Record.GetString("project")
+				// An organization-level task has no project, so it draws its id from
+				// the organization's own counter. tasks.id requires `<owner>-<number>`,
+				// which rules out a random id.
+				if projectId == "" {
+					orgId := e.Record.GetString("organization")
+					org, err := txApp.FindRecordById("organizations", orgId)
+					if err != nil {
+						return errors.New("missing or invalid organization")
+					}
+					next := org.GetInt("tasksCounter") + 1
+					org.Set("tasksCounter", next)
+					if err := txApp.Save(org); err != nil {
+						return fmt.Errorf("failed to increment organization's tasksCounter: %w", err)
+					}
+					e.Record.Set("id", org.Id+"-"+strconv.Itoa(next))
+					return e.Next()
+				}
 				project, err := txApp.FindRecordById("projects", projectId)
 				if err != nil {
 					return errors.New("missing or invalid project")
