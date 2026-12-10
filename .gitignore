@@ -4,6 +4,7 @@ bin/
 **/bin/
 *.exe
 *.db
+!apps/doodlebook/test_pb_data/data.db
 *.db-shm
 *.db-wal
 .preview-data/
