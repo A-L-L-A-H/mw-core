@@ -48,7 +48,12 @@ jobs:
       # The job must be self-sufficient: `go:embed all:dist` fails to compile when
       # `ui/dist` is absent, exactly as the Dockerfile builds it before `go build`.
       - run: cd apps/doodlebook/ui && bun install --frozen-lockfile && bun run build
-      - run: cd apps/doodlebook && go test ./...
+      - name: Trust github.com host key
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -t rsa,ecdsa,ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 644 ~/.ssh/known_hosts
+      - run: cd apps/doodlebook && go test ./... -timeout 20m
 
   test-isp:
     needs: detect
