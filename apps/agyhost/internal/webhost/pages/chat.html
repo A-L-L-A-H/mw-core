@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat · AGY Host</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="chat" data-csrf-token="__AGY_CSRF_TOKEN__">
+<header><img class="brand-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWQ9InRpdGxlIGRlc2MiPjx0aXRsZSBpZD0idGl0bGUiPkFHWSBIb3N0IEFzc2lzdGFudCBsb2dvPC90aXRsZT48ZGVzYyBpZD0iZGVzYyI+QSByb3VuZGVkIHNxdWFyZSB3aXRoIGEgaG9zdCB0b3dlciwgbGluayBub2RlLCBhbmQgYXNzaXN0YW50IHNwYXJrLjwvZGVzYz48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxMiIgZmlsbD0iIzE0MWIzMCIgc3Ryb2tlPSIjOWVjYmZmIiBzdHJva2Utd2lkdGg9IjMiLz48cmVjdCB4PSIxMyIgeT0iMTQiIHdpZHRoPSIyNiIgaGVpZ2h0PSIzNiIgcng9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U4ZWVmYyIgc3Ryb2tlLXdpZHRoPSIzIi8+PGNpcmNsZSBjeD0iMjYiIGN5PSIyMiIgcj0iMi41IiBmaWxsPSIjN2VlMmE4Ii8+PHBhdGggZD0iTTE5IDQyaDE0IiBzdHJva2U9IiNlOGVlZmMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSIyNCIgcj0iNiIgZmlsbD0iIzllY2JmZiIvPjxwYXRoIGQ9Ik0zOSAyNGgzIiBzdHJva2U9IiM5ZWNiZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTQ4IDQ2bDIuNCA1LjEgNS42LjgtNCA0IC45IDUuNi00LjktMi42LTQuOSAyLjYuOS01LjYtNC00IDUuNi0uOHoiIGZpbGw9IiNmZmQ0NzkiLz48L3N2Zz4=" alt="AGY Host Assistant logo" width="28" height="28"><h1>Chat</h1><nav aria-label="Primary"><a href="/chat">Chat</a> <a href="/integrations">Integrations</a> <a href="/approvals">Approvals</a> <a href="/report">Report</a> <a href="/settings">Settings</a> <a href="/mesh">Mesh</a> <a href="/doctor">Doctor</a></nav></header>
+<main id="chat-page" aria-labelledby="chat-heading">
+<h2 id="chat-heading">Local assistant</h2>
+<p class="muted">The model runs on loopback only and is treated as an untrusted planner. It can never execute shell commands or mutate host state.</p>
+<form id="chat-form" aria-label="Chat message">
+<label for="model-picker">Model</label>
+<select id="model-picker" name="model" aria-describedby="model-status">
+<option value="">Default local model</option>
+</select>
+<p id="model-status" class="muted" role="status" aria-live="polite">Loading local model catalogue…</p>
+<label for="chat-input">Message</label>
+<textarea id="chat-input" name="message" rows="4" required></textarea>
+<button id="chat-send" type="submit">Send</button>
+<button id="chat-stop" type="button" hidden aria-label="Stop generating the current response">Stop</button>
+<button id="chat-new" type="button">New conversation</button>
+</form>
+<section aria-labelledby="chat-sessions-heading">
+<h2 id="chat-sessions-heading">Recent conversations</h2>
+<p id="chat-sessions-feedback" class="muted" role="status" aria-live="polite">Loading saved conversations…</p>
+<ul id="chat-sessions" class="cards" role="list" aria-label="Saved chat sessions"></ul>
+</section>
+<section aria-labelledby="chat-output-heading">
+<h2 id="chat-output-heading">Conversation</h2>
+<p id="chat-feedback" class="muted" role="status" aria-live="polite">Ready.</p>
+<ol id="chat-transcript" class="cards" role="list" aria-label="Chat transcript"></ol>
+<output id="chat-output" aria-live="polite" aria-label="Chat response"></output>
+</section>
+</main>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

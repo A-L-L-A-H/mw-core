@@ -1,0 +1,436 @@
+name: ci
+
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/**'
+      - 'scripts/**'
+      - 'deploy/**'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+  pull_request:
+    branches: [main, dev]
+    paths:
+      - '**/*.go'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/**'
+      - 'scripts/**'
+      - 'deploy/**'
+      - 'Dockerfile'
+      - 'docker-compose.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+        include:
+          - os: ubuntu-24.04
+            goos: linux
+            goarch: amd64
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+          - os: ubuntu-24.04
+            goos: windows
+            goarch: amd64
+          - os: ubuntu-24.04
+            goos: windows
+            goarch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Check action pinning
+        if: runner.os == 'Linux'
+        run: node scripts/ci/check-pinned-actions.mjs
+      - name: Format check
+        if: runner.os == 'Linux'
+        shell: bash
+        run: test -z "$(gofmt -l .)"
+      - name: Vet
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go vet -p=1 ./...
+      - name: golangci-lint
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+          golangci-lint run --timeout=5m
+      - name: Test
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go test -p=1 -count=1 "-coverprofile=coverage.out" ./...
+      - name: Coverage gates
+        if: runner.os == 'Linux'
+        run: |
+          node scripts/ci/check-coverage.mjs coverage.out
+      - name: Build
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: go build -p=1 ./...
+      - name: Gitleaks
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          gitleaks detect --source=. --no-git --exit-code 0
+
+  race:
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Race test (Linux, CGO enabled)
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '1'
+        run: |
+          if command -v gcc >/dev/null 2>&1; then
+            go test -p=1 -race -count=1 -coverprofile=coverage.out ./...
+          else
+            echo "RACE_BLOCKED_MISSING_GCC"
+            exit 0
+          fi
+
+  security:
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: govulncheck
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          govulncheck -test ./...
+      - name: gosec (SARIF)
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          gosec -no-fail -fmt=sarif -out=gosec.sarif ./...
+      - name: Upload gosec SARIF
+        if: github.event_name == 'pull_request'
+        uses: github/codeql-action/upload-sarif@3c3833e0f8c1c83d449a7478aa59c036a9165498 # v3.29.11
+        continue-on-error: true
+        with:
+          sarif_file: gosec.sarif
+          category: gosec
+      - name: Upload gosec SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gosec-sarif
+          path: gosec.sarif
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: cyclonedx-gomod (SBOM)
+        run: |
+          go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+          cyclonedx-gomod mod -json -output sbom.json .
+      - name: Upload SBOM artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cyclonedx-sbom
+          path: sbom.json
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: grype scan
+        uses: anchore/scan-action@869c549e657a088dc0441b08ce4fc0ecdac2bb65 # v5.3.0
+        with:
+          fail-build: false
+          severity-cutoff: high
+          output-format: sarif
+          output-file: grype.sarif
+      - name: Upload grype SARIF
+        if: github.event_name == 'pull_request'
+        uses: github/codeql-action/upload-sarif@3c3833e0f8c1c83d449a7478aa59c036a9165498 # v3.29.11
+        continue-on-error: true
+        with:
+          sarif_file: grype.sarif
+          category: grype
+      - name: Upload grype SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: grype-sarif
+          path: grype.sarif
+          retention-days: 30
+          if-no-files-found: ignore
+
+  docker-validate:
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Validate Dockerfile syntax
+        run: |
+          docker build --no-cache --target build -t agyhost-build-test . 2>&1 | tail -20
+      - name: Validate docker-compose
+        run: docker compose config --quiet
+
+  commitlint:
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@1e60f620b9541d16bece96c5465dc8ee9832be0b # v4.0.3
+        with:
+          node-version: '26'
+      - run: npm install --no-save @commitlint/cli@21.3.0 @commitlint/config-conventional@21.3.0
+      - name: Lint commit messages
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            # PR branches can be force-pushed by release-please/Dependabot,
+            # leaving github.event.before orphaned from the object graph.
+            # Lint the PR head commit only in that case.
+            git log -1 --pretty=%B | npx commitlint --verbose
+          elif [ -n "${PUSH_BEFORE}" ] \
+            && [ "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ] \
+            && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null \
+            && git merge-base --is-ancestor "${PUSH_BEFORE}" HEAD 2>/dev/null; then
+            npx commitlint --from "${PUSH_BEFORE}" --to HEAD --verbose
+          elif git rev-parse --verify --quiet origin/main >/dev/null \
+            && [ -n "$(git rev-list origin/main..HEAD)" ]; then
+            npx commitlint --from origin/main --to HEAD --verbose
+          else
+            git log -1 --pretty=%B | npx commitlint --verbose
+          fi
+
+  e2e:
+    needs: [go, race, security, docker-validate]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Build agy-hostctl
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go build -p=1 -o "${{ runner.temp }}/bin/agy-hostctl.exe" ./cmd/agy-hostctl
+      - name: Add agy-hostctl to PATH
+        run: |-
+          "${{ runner.temp }}/bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Run e2e/doctor tests
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go test -p=1 -count=1 -tags=e2e_windows ./tests/e2e/...
+
+  linux-suites:
+    needs: [go]
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 45
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Run adversarial tests
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go test -p=1 -count=1 -tags='adversarial' ./tests/adversarial/...
+      - name: Run accessibility tests
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go test -p=1 -count=1 -tags='accessibility' ./tests/accessibility/...
+      - name: Run integration tests
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+        run: go test -p=1 -count=1 -tags=integration ./tests/integration/...
+
+  determinism:
+    needs: [go, race, security, docker-validate]
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 10
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Build with SOURCE_DATE_EPOCH
+        env:
+          GOMAXPROCS: '1'
+          CGO_ENABLED: '0'
+          SOURCE_DATE_EPOCH: '1700000000'
+        run: |
+          mkdir -p "${{ runner.temp }}/det"
+          go build -p=1 -trimpath -ldflags="-s -w -buildid=" -o "${{ runner.temp }}/det/agy-hostd-det1" ./cmd/agy-hostd
+          go build -p=1 -trimpath -ldflags="-s -w -buildid=" -o "${{ runner.temp }}/det/agy-hostd-det2" ./cmd/agy-hostd
+          diff "${{ runner.temp }}/det/agy-hostd-det1" "${{ runner.temp }}/det/agy-hostd-det2" && echo "Reproducible build OK"
+
+  windows-installer-validate:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [go, race, security, docker-validate, commitlint, e2e, linux-suites]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+        with:
+          go-version: '1.27'
+          cache: true
+      - name: Build stage binaries
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          New-Item -ItemType Directory -Force -Path dist\stage | Out-Null
+          foreach ($cmd in @('agy-host','agy-hostd','agy-hostctl')) {
+            go build -trimpath -ldflags "-s -w -buildid=" -o "dist\stage\$cmd.exe" "./cmd/$cmd"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          (Get-FileHash dist\stage\*.exe -Algorithm SHA256) | ForEach-Object { "$($_.Hash.ToLower())  $($_.Path | Split-Path -Leaf)" } | Set-Content dist\stage\checksums.txt
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Compile installer (validation only, not published)
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=0.0.0-ci" "/DSourceDir=$((Get-Location).Path)\dist\stage" deploy\inno\agyhost.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  promote-dev-to-main:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [go, race, security, docker-validate, commitlint, e2e, linux-suites, windows-installer-validate]
+    runs-on: [self-hosted, linux, X64, default]
+    timeout-minutes: 10
+    concurrency:
+      group: cd-promote-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      promoted: ${{ steps.promote.outputs.promoted }}
+    steps:
+      - name: Auto PR and merge dev into main
+        id: promote
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ahead="$(gh api "repos/${GH_REPO}/compare/main...dev" --jq '.ahead_by')"
+          if [ "${ahead}" -eq 0 ]; then
+            echo "dev is already up to date with main"
+            echo "promoted=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          pr="$(gh pr list --state open --base main --head dev --json number --jq '.[0].number // empty')"
+          if [ -z "${pr}" ]; then
+            if [ "${ahead}" -eq 1 ]; then
+              title="$(gh api "repos/${GH_REPO}/compare/main...dev" --jq '.commits[-1].commit.message' | head -n 1)"
+            else
+              title="chore(dev): promote dev to main"
+            fi
+            url="$(gh pr create --base main --head dev --title "${title}" --body "Automated promotion from dev to main after CI pass.")"
+            pr="${url##*/}"
+          fi
+
+          merged="false"
+          for attempt in 1 2 3 4 5 6; do
+            state="$(gh pr view "${pr}" --json state --jq '.state')"
+            if [ "${state}" = "MERGED" ]; then
+              merged="true"
+              break
+            fi
+            mergeable="$(gh pr view "${pr}" --json mergeable --jq '.mergeable // empty')"
+            if [ "${mergeable}" = "CONFLICTING" ]; then
+              echo "::error::PR #${pr} has merge conflicts with main"
+              exit 1
+            fi
+            if gh pr merge "${pr}" --merge; then
+              merged="true"
+              break
+            fi
+            echo "Waiting for PR #${pr} merge readiness (attempt ${attempt}/6)..."
+            sleep 5
+          done
+
+          if [ "${merged}" != "true" ]; then
+            echo "::error::Failed to merge PR #${pr} into main"
+            exit 1
+          fi
+
+          sleep 3
+          echo "promoted=true" >> "${GITHUB_OUTPUT}"
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    needs: [promote-dev-to-main, windows-installer-validate]
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write
+      attestations: write
+    secrets: inherit

@@ -1,0 +1,39 @@
+{
+  "$schema": "../../task/checklist.schema.json",
+  "groupId": "code-reviews-merge-requests",
+  "updatedAt": "2026-12-09T17:40:00Z",
+  "items": [
+    {
+      "id": "C4.1",
+      "taskId": "T4.1",
+      "step": "Buat migrasi reviews, reviewComments, & workflow trigger types baru",
+      "file": "migrations/1794000006_reviews.go",
+      "status": "completed",
+      "verifyCommand": "go run ./apps/server/cmd/doodlebook --dir /tmp/db-check migrate up"
+    },
+    {
+      "id": "C4.2",
+      "taskId": "T4.2",
+      "step": "Implementasikan hooks/reviews.go (ID autoincrement, diff API, merge branch go-git, workflow emit)",
+      "file": "hooks/reviews.go",
+      "status": "completed",
+      "verifyCommand": "go build ./..."
+    },
+    {
+      "id": "C4.3",
+      "taskId": "T4.3",
+      "step": "Bangun UI reviews (pageReviews, pageReviewView, reviewCreateModal, CSS, router, header tab)",
+      "file": "ui/src/reviews/pageReviews.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C4.4",
+      "taskId": "T4.4",
+      "step": "Buat dan jalankan api_reviews_test.go",
+      "file": "api_reviews_test.go",
+      "status": "completed",
+      "verifyCommand": "go test -run TestReview -v ."
+    }
+  ]
+}

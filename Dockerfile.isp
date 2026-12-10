@@ -1,0 +1,37 @@
+# Stage 1: Build embedded React 19 NOC console for apps/isp
+FROM oven/bun:1.2-alpine AS web-builder
+WORKDIR /src/web
+COPY apps/isp/web/package.json apps/isp/web/bun.lock* ./
+RUN bun install --frozen-lockfile || bun install
+COPY apps/isp/web/ ./
+RUN bun run typecheck && bun run build
+
+# Stage 2: Build static Go 1.27 ToughRADIUS binary (including shared pkg/mwauth)
+FROM golang:1.27-alpine AS go-builder
+WORKDIR /src
+COPY pkg/mwauth ./pkg/mwauth
+COPY apps/isp/go.mod apps/isp/go.sum* ./apps/isp/
+WORKDIR /src/apps/isp
+RUN go mod download
+WORKDIR /src
+COPY apps/isp/cmd ./apps/isp/cmd
+COPY apps/isp/internal ./apps/isp/internal
+COPY apps/isp/web/embed.go ./apps/isp/web/embed.go
+COPY --from=web-builder /src/web/dist ./apps/isp/web/dist
+WORKDIR /src/apps/isp
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/mw-isp ./cmd/mw-isp
+
+# Stage 3: Minimal non-root runtime
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates tzdata wget && adduser -D -H -u 10001 mwisp
+WORKDIR /app
+COPY --from=go-builder /out/mw-isp /usr/local/bin/mw-isp
+RUN mkdir -p /data && chown -R mwisp:mwisp /data
+USER 10001:10001
+ENV MW_ISP_HTTP_ADDR=:1816 \
+    MW_ISP_RADIUS_AUTH_ADDR=:1812 \
+    MW_ISP_RADIUS_ACCT_ADDR=:1813 \
+    MW_ISP_DB_DSN=file:/data/mw-isp.db
+EXPOSE 1812/udp 1813/udp 1816/tcp
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 CMD wget -qO- http://127.0.0.1:1816/healthz || exit 1
+ENTRYPOINT ["/usr/local/bin/mw-isp", "serve"]

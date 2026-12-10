@@ -1,0 +1,39 @@
+{
+  "$schema": "../../task/checklist.schema.json",
+  "groupId": "workflow-n8n-powerups",
+  "updatedAt": "2026-12-09T17:30:00Z",
+  "items": [
+    {
+      "id": "C3.1",
+      "taskId": "T3.1",
+      "step": "Buat migrasi workflowSecrets dan daftarkan di QuickMaintainerCheck",
+      "file": "migrations/1794000005_workflow_secrets.go",
+      "status": "completed",
+      "verifyCommand": "go run ./apps/server/cmd/doodlebook --dir /tmp/db-check migrate up"
+    },
+    {
+      "id": "C3.2",
+      "taskId": "T3.2",
+      "step": "Implementasikan node baru + injeksi $secrets + custom webhook response + endpoint rerun",
+      "file": "hooks/workflows.go",
+      "status": "completed",
+      "verifyCommand": "go build ./..."
+    },
+    {
+      "id": "C3.3",
+      "taskId": "T3.3",
+      "step": "Buat workflowSecretsModal.js dan perbarui nodeCatalog, pageWorkflows, & pageWorkflowEditor (Undo/Redo, shortcuts)",
+      "file": "ui/src/workflows/pageWorkflowEditor.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C3.4",
+      "taskId": "T3.4",
+      "step": "Tambahkan test secrets, webhook response, split items, & rerun ke api_workflows_test.go",
+      "file": "api_workflows_test.go",
+      "status": "completed",
+      "verifyCommand": "go test -run TestWorkflow -v ."
+    }
+  ]
+}

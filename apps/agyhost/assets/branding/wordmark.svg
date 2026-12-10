@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AGY Host Assistant — horizontal wordmark lockup
+  Guardian mark (light/dark adaptive) + product name in text fill that
+  adapts via CSS classes. For dark backgrounds add class "on-dark" to
+  the root <svg> (see BRAND.md — Wordmark usage rules).
+  Transparent background. viewBox 0 0 340 64.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="340" height="64" viewBox="0 0 340 64"
+     role="img" aria-labelledby="agyWmTitle agyWmDesc">
+  <title id="agyWmTitle">AGY Host Assistant — wordmark</title>
+  <desc id="agyWmDesc">Horizontal lockup: guardian shield mark followed by the product name. Text uses currentColor so the lockup adapts to light or dark docs surfaces.</desc>
+
+  <defs>
+    <clipPath id="agyWmClip">
+      <path d="M32 5 L53 13.5 L53 30.5 C53 41 44.5 49.5 32 55 C19.5 49.5 11 41 11 30.5 L11 13.5 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Guardian shield mark -->
+  <g transform="translate(6, 4)">
+    <path d="M32 5 L53 13.5 L53 30.5 C53 41 44.5 49.5 32 55 C19.5 49.5 11 41 11 30.5 L11 13.5 Z"
+          fill="#141b30" stroke="#9ecbff" stroke-width="3" stroke-linejoin="round"/>
+    <g clip-path="url(#agyWmClip)">
+      <rect x="8" y="5" width="48" height="11" fill="#9ecbff"/>
+    </g>
+    <circle cx="32" cy="33" r="9" fill="none" stroke="#9ecbff" stroke-width="2.5"/>
+    <circle cx="32" cy="33" r="5.5" fill="#7ee2a8"/>
+  </g>
+
+  <!-- Product name: inherits surrounding text colour -->
+  <text x="72" y="44" font-size="30" font-weight="700" letter-spacing="-0.3px"
+        fill="currentColor" font-family="Segoe UI, system-ui, sans-serif">
+    AGY Host Assistant
+  </text>
+</svg>

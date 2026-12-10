@@ -1,0 +1,10 @@
+.git
+bin
+.preview-data
+pb_data
+pb_migrations
+ui/node_modules
+*.exe
+*.db
+*.db-shm
+*.db-wal

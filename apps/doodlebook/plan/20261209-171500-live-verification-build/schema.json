@@ -1,0 +1,9 @@
+{
+  "$schema": "../../task/schema-spec.schema.json",
+  "groupId": "live-verification-build",
+  "migrations": [],
+  "collections": [],
+  "endpoints": [],
+  "workflowTriggers": [],
+  "workflowNodes": []
+}

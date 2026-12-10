@@ -1,0 +1,19 @@
+name: setup-go-cache
+description: Checkout and set up Go with shared build cache settings
+
+inputs:
+  go-version:
+    description: Go version to install
+    required: false
+    default: '1.27'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      with:
+        persist-credentials: false
+    - uses: actions/setup-go@41dfa10bad2bb2ae585af6ee5bb4d7d973ad74ed # v5.1.0
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: true

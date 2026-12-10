@@ -1,0 +1,29 @@
+test_pb_data/.*
+test_pb_data/logs.*
+test_pb_data/auxiliary.*
+test_pb_data/types.d.ts
+
+pb_data/
+bin/
+.preview-data/
+.xkcode/
+/.vscode/
+.idea
+
+.DS_Store
+
+/.builds/
+/doodlebook
+/doodlebook.exe
+*.exe
+
+ui/node_modules/
+
+# plaintask todo files
+*.todo
+
+# generated markdown previews
+README.html
+LICENSE.html
+SECURITY.html
+CHANGELOG.html

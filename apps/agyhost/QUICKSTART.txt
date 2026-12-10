@@ -1,0 +1,117 @@
+AGY Host Assistant — Quick Start (Windows)
+=========================================
+
+What this is
+------------
+AGY Host Assistant is a local-first Windows tray companion. It finds the AI
+services already running on your PC (Magpie, TaskOS, Ollama, LM Studio),
+lets you chat with them, and refuses to mutate anything on your machine
+without your explicit approval. Nothing leaves this machine: chat runs
+loopback-only (127.0.0.1), egress is denied, telemetry is off by default,
+and every approval is recorded in a tamper-evident, hash-linked audit log.
+
+Who it's for
+------------
+- People running local LLMs who want a safety layer, a daily health view,
+  and an approval gate before anything mutates their machine.
+- Privacy-conscious users who need a verifiable "nothing leaves this machine"
+  story, not a promise.
+
+Not for
+-------
+- Cloud-only AI users (there is no remote mode or hosted relay).
+- Anyone who wants changes to happen without confirmation.
+- Setups needing remote administration — this is per-machine, local-only.
+- macOS or Linux users — Windows 10/11 only.
+
+What you download
+-----------------
+From GitHub Releases (https://github.com/A-L-L-A-H/mw-agyhost/releases):
+
+- mw-agyhost_<version>_windows_amd64.zip   (Intel/AMD 64-bit)
+- mw-agyhost_<version>_windows_arm64.zip   (ARM64 / Copilot+ PC)
+- checksums.txt                             (SHA-256 for every archive)
+- SBOMs (SPDX + CycloneDX) for each archive
+
+No installer .exe is published yet. Install from the verified archive.
+
+Verify before you extract
+-------------------------
+Open PowerShell in your Downloads folder and compare:
+
+  Get-FileHash .\mw-agyhost_<version>_windows_amd64.zip -Algorithm SHA256
+  Select-String -Path .\checksums.txt -Pattern "amd64.zip$"
+
+The printed hash must match exactly. Stop here if it does not.
+
+Install (one PowerShell command)
+--------------------------------
+# Extract to a program folder, NOT into the data folder:
+Expand-Archive .\mw-agyhost_<version>_windows_amd64.zip `
+  -DestinationPath $env:LOCALAPPDATA\Programs\agy-host
+
+Launch
+------
+  & $env:LOCALAPPDATA\Programs\agy-host\agy-host.exe
+
+An icon appears in your system tray. Left-click opens the chat window at
+http://127.0.0.1:<port>. Right-click opens the tray menu with seven actions:
+
+  Chat | Integrations | Approvals | Report | Settings | Doctor | Quit
+
+Data location
+-------------
+All program data, reports, audit log, kill-switch state and chat history live
+in %LOCALAPPDATA%\agy-host\ — separate from where you extracted the program.
+Uninstall: quit the tray, delete the program folder, and delete
+%LOCALAPPDATA%\agy-host\ if you want your audit trail gone too.
+
+First-run posture (fail-closed)
+-------------------------------
+On first start the app creates %LOCALAPPDATA%\agy-host\ with defaults:
+
+  - Kill switch: off
+  - Chat model tier: read-only (Tier 0)
+  - Egress: denied (loopback AI only)
+  - Mutations: disabled
+  - Telemetry: off
+
+Config edits that try to widen egress, telemetry or mutations are forced
+back on every start. This is deliberate policy, not a bug.
+
+Chat history
+------------
+History is written to %LOCALAPPDATA%\agy-host\state\chat-history.jsonl.
+If you upgraded from v1.3.0 or earlier, any history left behind in the old
+%LOCALAPPDATA%\AGY Host\ folder is migrated once into the correct folder;
+the old folder is left untouched and you can delete it manually.
+
+Toasts (Windows balloons)
+-------------------------
+Native Windows balloon notifications are implemented but OFF by default.
+Enable them with:  set AGY_HOST_TOASTS=1
+Then restart agy-host.exe. Every toast send is audit-logged.
+
+Verification
+------------
+  agy-hostctl doctor
+
+Runs from an elevated terminal. Re-verifies the whole hash-linked audit
+chain and exits non-zero if any line was altered. This is how you prove
+nothing was tampered with.
+
+Uninstall
+---------
+1. Right-click the tray icon → Quit.
+2. Delete $env:LOCALAPPDATA\Programs\agy-host\.
+3. (Optional) Delete %LOCALAPPDATA%\agy-host\ if you want your audit
+   trail, reports, and chat history removed too. Uninstall leaves them on
+   disk by design so your audit history survives.
+
+Safety
+------
+- MIT licensed.
+- SHA-256 checksums + keyless cosign signature + SPDX/CycloneDX SBOMs on
+  every release archive.
+- Bug reports: https://github.com/A-L-L-A-H/mw-agyhost/issues
+- Security (private): https://github.com/A-L-L-A-H/mw-agyhost/security/advisories/new

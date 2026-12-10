@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doodlebook.dev/schemas/schema-spec.schema.json",
+  "title": "DoodleBook Plan Database & API Schema Spec",
+  "description": "Standar struktur file schema.json di setiap folder ./plan/<timestamp>-<group>/ untuk spesifikasi koleksi PocketBase & custom HTTP endpoint",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "groupId", "migrations", "collections", "endpoints", "workflowTriggers", "workflowNodes"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "groupId": { "type": "string" },
+    "migrations": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "collections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "operation", "fields", "rules"],
+        "properties": {
+          "name": { "type": "string" },
+          "id": { "type": "string" },
+          "operation": { "type": "string", "enum": ["create", "update", "none"] },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["name", "type", "required"],
+              "properties": {
+                "name": { "type": "string" },
+                "type": { "type": "string" },
+                "required": { "type": "boolean" },
+                "targetCollection": { "type": "string" },
+                "values": { "type": "array", "items": { "type": "string" } },
+                "notes": { "type": "string" }
+              }
+            }
+          },
+          "indexes": { "type": "array", "items": { "type": "string" } },
+          "rules": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "list": { "type": ["string", "null"] },
+              "view": { "type": ["string", "null"] },
+              "create": { "type": ["string", "null"] },
+              "update": { "type": ["string", "null"] },
+              "delete": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "endpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["method", "path", "auth", "summary"],
+        "properties": {
+          "method": { "type": "string" },
+          "path": { "type": "string" },
+          "auth": { "type": "string", "enum": ["public", "user", "maintainer", "superuser", "webhookSecret"] },
+          "summary": { "type": "string" },
+          "requestBody": { "type": "object" },
+          "responseBody": { "type": "object" }
+        }
+      }
+    },
+    "workflowTriggers": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "workflowNodes": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

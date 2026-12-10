@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doodlebook.dev/schemas/plan-index.schema.json",
+  "title": "DoodleBook Master Plan Index Schema",
+  "description": "Standar struktur ./plan/index.json yang mendaftarkan seluruh kelompok rencana kerja berurut",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "project", "version", "generatedAt", "groups"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "project": { "type": "string" },
+    "version": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["order", "id", "folder", "title", "priority", "status", "path"],
+        "properties": {
+          "order": { "type": "integer", "minimum": 1 },
+          "id": { "type": "string" },
+          "folder": { "type": "string" },
+          "title": { "type": "string" },
+          "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+          "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "blocked"] },
+          "path": { "type": "string" }
+        }
+      }
+    }
+  }
+}

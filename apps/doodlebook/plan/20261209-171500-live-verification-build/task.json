@@ -1,0 +1,72 @@
+{
+  "$schema": "../../task/task.schema.json",
+  "version": "1.0.0",
+  "id": "live-verification-build",
+  "folder": "20261209-171500-live-verification-build",
+  "order": 1,
+  "title": "Uji Live Browser E2E & Build Executable Tunggal",
+  "description": "Menjalankan server DoodleBook lokal, menguji seluruh alur UI (installer, project, Kanban drag-drop, task comments, workflow visual canvas, webhook) melalui browser automation, serta mengkompilasi binary tunggal siap rilis.",
+  "status": "completed",
+  "priority": "high",
+  "estimatedEffort": "xs",
+  "autonomous": true,
+  "createdAt": "2026-12-09T17:15:00Z",
+  "dependencies": [],
+  "relatedFiles": {
+    "create": [],
+    "modify": [],
+    "reuse": [
+      "apps/server/cmd/doodlebook/main.go",
+      "doodlebook.go",
+      "ui/vite.config.js"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T1.1",
+      "title": "Build UI & Kompilasi Binary Tunggal DoodleBook",
+      "scope": "verification",
+      "status": "completed",
+      "details": "Jalankan production build frontend (bun run build) lalu kompilasi binary Go statis dengan CGO_ENABLED=0 agar seluruh aset ui/dist ter-embed di dalam binary.",
+      "targetFiles": ["ui/dist/index.html", "apps/server/cmd/doodlebook/main.go"],
+      "reusableSymbols": ["ui.DistDirFS", "doodlebook.New"],
+      "subtasks": [
+        "Jalankan cd ui && bun run build",
+        "Jalankan CGO_ENABLED=0 go build -o doodlebook.exe ./apps/server/cmd/doodlebook (atau binari target OS)",
+        "Verifikasi binary berjalan dengan --help dan --version"
+      ]
+    },
+    {
+      "id": "T1.2",
+      "title": "Smoke Test Server Live & Uji Browser Interaktif E2E",
+      "scope": "verification",
+      "status": "completed",
+      "details": "Start server dengan pb_data sementara, buat superuser + project + milestone + task + workflow, uji drag-drop Kanban, komentar task, test run node canvas, serta request HTTP ke /api/workflows/webhook/{id}.",
+      "targetFiles": ["ui/src/tasks/pageTasks.js", "ui/src/workflows/pageWorkflowEditor.js"],
+      "reusableSymbols": ["hooks.Workflows", "hooks.Tasks"],
+      "subtasks": [
+        "Jalankan ./doodlebook.exe serve --dir <temp_pb_data> --http 127.0.0.1:8099",
+        "Verifikasi branding DoodleBook (title, favicon, footer, localStorage __doodlebook_user__)",
+        "Uji buat Project, Milestone, Task/Ticket, drag-drop Kanban, & posting taskComments",
+        "Uji buat Workflow dari template, jalankan Test run, dan panggil webhook endpoint",
+        "Bersihkan direktori temp setelah verifikasi selesai"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "Binary tunggal doodlebook berhasil terkompilasi dengan CGO_ENABLED=0 tanpa error",
+    "Tidak ada error console JavaScript maupun HTTP 500 selama pengujian E2E",
+    "Kanban drag-drop, komentar task, dan workflow execution log tersimpan dan tampil normal di UI"
+  ],
+  "verification": {
+    "commands": [
+      "cd ui && bun run build",
+      "CGO_ENABLED=0 go build -o doodlebook.exe ./apps/server/cmd/doodlebook",
+      "go test ./..."
+    ],
+    "manualChecks": [
+      "Pastikan favicon dan title halaman utama menampilkan DoodleBook",
+      "Pastikan eksekusi webhook mengembalikan status 200 dan tercatat di Recent executions"
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "$schema": "../../task/task.schema.json",
+  "version": "1.0.0",
+  "id": "task-notifications-and-commit-ui",
+  "folder": "20261209-172000-task-notifications-and-commit-ui",
+  "order": 2,
+  "title": "Notifikasi Task, Klik Commit Diff UI, & Statistik Task di Home",
+  "description": "Menambahkan sistem notifikasi real-time & email untuk assignee/mention/komentar Task, integrasi klik badge commitRef ke Commit Diff Modal, serta statistik jumlah open tasks & workflows pada halaman daftar project.",
+  "status": "completed",
+  "priority": "high",
+  "estimatedEffort": "m",
+  "autonomous": true,
+  "createdAt": "2026-12-09T17:20:00Z",
+  "dependencies": ["20261209-171500-live-verification-build"],
+  "relatedFiles": {
+    "create": [
+      "migrations/1794000004_task_notifications_and_stats.go",
+      "api_taskNotifications_test.go"
+    ],
+    "modify": [
+      "hooks/notificationsCreate.go",
+      "hooks/notificationsProcess.go",
+      "hooks/templates/notifications.html",
+      "ui/src/store.js",
+      "ui/src/base/authButton.js",
+      "ui/src/tasks/taskCard.js",
+      "ui/src/tasks/taskUpsertModal.js",
+      "ui/src/home/projectsList.js"
+    ],
+    "reuse": [
+      "hooks/notificationsCreate.go",
+      "hooks/notificationsProcess.go",
+      "ui/src/repositories/commits/commitDiffModal.js",
+      "ui/src/base/authButton.js"
+    ]
+  },
+  "tasks": [
+    {
+      "id": "T2.1",
+      "title": "Skema Koleksi taskNotifications & View Statistik Task di projectStats",
+      "scope": "migration",
+      "status": "completed",
+      "details": "Buat koleksi taskNotifications (user, task, taskComment, type, read, processed) dan perbarui view collection projectStats (atau tambah view projectTaskStats) untuk menghitung totalOpenTasks dan totalActiveWorkflows.",
+      "targetFiles": ["migrations/1794000004_task_notifications_and_stats.go"],
+      "reusableSymbols": ["migrations.addFieldIfMissing", "migrations.addAutodatesIfMissing"],
+      "subtasks": [
+        "Definisikan koleksi taskNotifications dengan listRule/viewRule/updateRule khusus user = @request.auth.id",
+        "Buat view collection projectTaskStats dengan aggregate COUNT tasks open & workflows active per project"
+      ]
+    },
+    {
+      "id": "T2.2",
+      "title": "Backend Hooks Notifikasi Task (Assignee, @Mention, & Komentar Baru)",
+      "scope": "backend",
+      "status": "completed",
+      "details": "Picu pembuatan record taskNotifications saat assignee berubah, ada @username mention di tasks/taskComments, atau ada komentar baru di taskComments, dan proses ringkasan email di notificationsProcess.go.",
+      "targetFiles": ["hooks/notificationsCreate.go", "hooks/notificationsProcess.go", "hooks/templates/notifications.html"],
+      "reusableSymbols": ["hooks.NotificationsCreate", "hooks.NotificationsProcess", "hooks.NoNotificationsKey"],
+      "subtasks": [
+        "Hook OnRecordAfterCreateSuccess & OnRecordAfterUpdateSuccess pada tasks untuk mendeteksi assignee baru",
+        "Hook OnRecordAfterCreateSuccess pada taskComments untuk notifikasi ke author, assignee, dan peserta komentar",
+        "Tambahkan blok taskNotifications di template email hooks/templates/notifications.html"
+      ]
+    },
+    {
+      "id": "T2.3",
+      "title": "Frontend Bell Dropdown Notifikasi Task & Realtime Sync",
+      "scope": "frontend",
+      "status": "completed",
+      "details": "Muat dan subscribe taskNotifications di ui/src/store.js dan render item notifikasi task di dropdown lonceng ui/src/base/authButton.js dengan link langsung ke /{project}/tasks/{numberId}.",
+      "targetFiles": ["ui/src/store.js", "ui/src/base/authButton.js"],
+      "reusableSymbols": ["app.store.loadNotifications", "app.utils.partialId"],
+      "subtasks": [
+        "Tambah state taskNotifications & totalNotifications di store.js",
+        "Render baris notifikasi task beserta aksi mark-as-read di authButton.js"
+      ]
+    },
+    {
+      "id": "T2.4",
+      "title": "Klik Badge Commit Ref ke CommitDiffModal & Statistik Home Project Card",
+      "scope": "frontend",
+      "status": "completed",
+      "details": "Jadikan badge commitRef di taskCard.js dan field commitRef di taskUpsertModal.js dapat diklik untuk membuka app.modals.openCommitDiff(repository, commitHash), serta tampilkan jumlah open tasks di projectsList.js.",
+      "targetFiles": ["ui/src/tasks/taskCard.js", "ui/src/tasks/taskUpsertModal.js", "ui/src/home/projectsList.js"],
+      "reusableSymbols": ["app.modals.openCommitDiff", "app.store.activeProjectRepositories"],
+      "subtasks": [
+        "Cek modul ui/src/repositories/commits/commitDiffModal.js untuk memastikan parameter openCommitDiff",
+        "Tambahkan tombol 'View diff' di samping commitRef pada taskCard.js dan taskUpsertModal.js",
+        "Expand projectTaskStats_via_project di projectsList.js dan tampilkan badge open tasks"
+      ]
+    },
+    {
+      "id": "T2.5",
+      "title": "Test Otomatis Notifikasi Task & Statistik",
+      "scope": "test",
+      "status": "completed",
+      "details": "Tambahkan api_taskNotifications_test.go untuk menguji akses rule taskNotifications, pembuatan notifikasi assignee & komentar, serta penghitungan statistik project.",
+      "targetFiles": ["api_taskNotifications_test.go"],
+      "reusableSymbols": ["setupMigratedTestApp", "getAuthToken"],
+      "subtasks": [
+        "Test guest/other user tidak bisa membaca taskNotifications milik user lain",
+        "Test assign user dan post taskComments otomatis menghasilkan record taskNotifications"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "Assign task ke user atau mengirim komentar task menghasilkan record taskNotifications",
+    "Lonceng notifikasi di UI menampilkan notifikasi task dan mengarahkan ke /{project}/tasks/{numberId}",
+    "Badge commitRef pada task dengan repository terkait membuka Commit Diff Modal tanpa error",
+    "Kartu project di halaman utama menampilkan jumlah open tasks"
+  ],
+  "verification": {
+    "commands": [
+      "cd ui && bun run build",
+      "go test -run TestTaskNotifications -v .",
+      "go test ./..."
+    ],
+    "manualChecks": [
+      "Assign task ke akun lain lalu cek dropdown notifikasi akun tersebut",
+      "Klik commit badge pada task dan pastikan diff modal tampil"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+# Go / Binary
+/bin/
+*.exe
+*.db
+*.db-wal
+*.db-shm
+
+# Web / Frontend
+/web/node_modules/
+/web/dist/
+node_modules/
+dist/
+.turbo/
+
+# Config
+config.toml
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+.plan/
+test-results/
+*.log

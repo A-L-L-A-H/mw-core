@@ -1,0 +1,31 @@
+{
+  "$schema": "../../task/checklist.schema.json",
+  "groupId": "live-verification-build",
+  "updatedAt": "2026-12-09T17:15:00Z",
+  "items": [
+    {
+      "id": "C1.1",
+      "taskId": "T1.1",
+      "step": "Build aset production frontend dengan bun run build",
+      "file": "ui/vite.config.js",
+      "status": "completed",
+      "verifyCommand": "cd ui && bun run build"
+    },
+    {
+      "id": "C1.2",
+      "taskId": "T1.1",
+      "step": "Compile binary tunggal DoodleBook dengan CGO_ENABLED=0",
+      "file": "apps/server/cmd/doodlebook/main.go",
+      "status": "completed",
+      "verifyCommand": "CGO_ENABLED=0 go build -o doodlebook.exe ./apps/server/cmd/doodlebook"
+    },
+    {
+      "id": "C1.3",
+      "taskId": "T1.2",
+      "step": "Jalankan server pada direktori pb_data sementara dan uji seluruh alur UI & API di browser",
+      "file": "doodlebook.go",
+      "status": "completed",
+      "verifyCommand": "go test ./..."
+    }
+  ]
+}

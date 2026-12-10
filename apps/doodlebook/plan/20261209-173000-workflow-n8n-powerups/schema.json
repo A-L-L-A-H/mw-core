@@ -1,0 +1,45 @@
+{
+  "$schema": "../../task/schema-spec.schema.json",
+  "groupId": "workflow-n8n-powerups",
+  "migrations": ["migrations/1794000005_workflow_secrets.go"],
+  "collections": [
+    {
+      "name": "workflowSecrets",
+      "id": "pbc_dlbk_workflow_secrets",
+      "operation": "create",
+      "fields": [
+        { "name": "project", "type": "relation", "required": true, "targetCollection": "pbc_484305853" },
+        { "name": "key", "type": "text", "required": true, "notes": "Pattern ^[A-Z0-9_]+$" },
+        { "name": "value", "type": "text", "required": true },
+        { "name": "description", "type": "text", "required": false }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_dlbk_wf_secrets_proj_key ON workflowSecrets (project, key)"
+      ],
+      "rules": {
+        "list": "@request.auth.maintainers_via_user.id ?!= \"\"",
+        "view": "@request.auth.maintainers_via_user.id ?!= \"\"",
+        "create": "@request.auth.maintainers_via_user.id ?!= \"\"",
+        "update": "@request.auth.maintainers_via_user.id ?!= \"\"",
+        "delete": "@request.auth.maintainers_via_user.id ?!= \"\""
+      }
+    }
+  ],
+  "endpoints": [
+    {
+      "method": "POST",
+      "path": "/api/workflows/rerun/{executionId}",
+      "auth": "maintainer",
+      "summary": "Mengulang eksekusi workflow menggunakan inputPayload dari execution sebelumnya",
+      "responseBody": { "execution": "workflowExecutions record" }
+    }
+  ],
+  "workflowTriggers": [],
+  "workflowNodes": [
+    "node_webhook_response",
+    "node_delay",
+    "node_split_items",
+    "node_pb_query",
+    "node_chat_webhook"
+  ]
+}

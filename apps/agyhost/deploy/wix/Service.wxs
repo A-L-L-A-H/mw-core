@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <!-- Optional, opt-in service mode.  agy-hostd.exe is the only process
+         here.  There is deliberately no elevated AI chat/UI component. -->
+    <DirectoryRef Id="HOSTFOLDER">
+      <Component Id="AgyHostService"
+                 Guid="{C14C7C7D-1DA1-40D8-96B3-8C53AF39DCAD}">
+        <!-- A per-user service is represented as an optional feature and only
+             runs agy-hostd.exe.  SERVICE_MODE=1 is the explicit opt-in. -->
+        <Condition>SERVICE_MODE = "1" AND <![CDATA[AGYHOST_PURGE <> "1"]]></Condition>
+        <ServiceInstall Id="AgyHostdService"
+                        Name="AgyHostd"
+                        DisplayName="A-L-L-A-H AGY Host Daemon"
+                        Description="Per-user daemon for the local-first AGY Host"
+                        Type="ownProcess"
+                        Start="auto"
+                        ErrorControl="normal"
+                        Account="[LogonUser]"
+                        Vital="no">
+          <ServiceConfig FailureActionsWhen="failedToStopOrReturnedError"
+                         ResetPeriodInDays="1"
+                         RestartServiceDelayInSeconds="30"
+                         OnInstall="yes"
+                         OnReinstall="yes" />
+        </ServiceInstall>
+        <ServiceControl Id="AgyHostdServiceControl"
+                        Name="AgyHostd"
+                        Start="install"
+                        Stop="both"
+                        Remove="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\A-L-L-A-H\AGY Host\Service"
+                       Name="mode"
+                       Type="string"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+  </Fragment>
+</Wix>

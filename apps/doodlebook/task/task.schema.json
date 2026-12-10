@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://doodlebook.dev/schemas/task.schema.json",
+  "title": "DoodleBook Plan Task Group Schema",
+  "description": "Standar struktur file task.json di dalam ./plan/<YYYYMMDD-HHmmss>-<nama-kelompok>/",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "version",
+    "id",
+    "folder",
+    "order",
+    "title",
+    "description",
+    "status",
+    "priority",
+    "autonomous",
+    "dependencies",
+    "tasks",
+    "acceptanceCriteria",
+    "verification"
+  ],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "folder": { "type": "string", "pattern": "^[0-9]{8}-[0-9]{6}-[a-z0-9-]+$" },
+    "order": { "type": "integer", "minimum": 1 },
+    "title": { "type": "string", "minLength": 3 },
+    "description": { "type": "string", "minLength": 10 },
+    "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "blocked"] },
+    "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+    "estimatedEffort": { "type": "string", "enum": ["xs", "s", "m", "l", "xl"] },
+    "autonomous": { "type": "boolean" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "relatedFiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "create": { "type": "array", "items": { "type": "string" } },
+        "modify": { "type": "array", "items": { "type": "string" } },
+        "reuse": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "scope", "status", "details", "targetFiles", "reusableSymbols"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^T[0-9]+\\.[0-9]+$" },
+          "title": { "type": "string" },
+          "scope": { "type": "string", "enum": ["backend", "frontend", "migration", "test", "devops", "verification"] },
+          "status": { "type": "string", "enum": ["pending", "in_progress", "completed", "blocked"] },
+          "details": { "type": "string" },
+          "targetFiles": { "type": "array", "items": { "type": "string" } },
+          "reusableSymbols": { "type": "array", "items": { "type": "string" } },
+          "subtasks": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "acceptanceCriteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands", "manualChecks"],
+      "properties": {
+        "commands": { "type": "array", "items": { "type": "string" } },
+        "manualChecks": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

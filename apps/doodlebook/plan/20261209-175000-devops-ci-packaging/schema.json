@@ -1,0 +1,9 @@
+{
+  "$schema": "../../task/schema-spec.schema.json",
+  "groupId": "devops-ci-packaging",
+  "migrations": [],
+  "collections": [],
+  "endpoints": [],
+  "workflowTriggers": [],
+  "workflowNodes": []
+}

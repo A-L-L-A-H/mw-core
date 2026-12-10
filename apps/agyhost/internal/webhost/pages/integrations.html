@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Integrations · AGY Host</title>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body data-page="integrations" data-csrf-token="__AGY_CSRF_TOKEN__">
+<header><img class="brand-logo" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOCIgaGVpZ2h0PSIyOCIgdmlld0JveD0iMCAwIDY0IDY0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWQ9InRpdGxlIGRlc2MiPjx0aXRsZSBpZD0idGl0bGUiPkFHWSBIb3N0IEFzc2lzdGFudCBsb2dvPC90aXRsZT48ZGVzYyBpZD0iZGVzYyI+QSByb3VuZGVkIHNxdWFyZSB3aXRoIGEgaG9zdCB0b3dlciwgbGluayBub2RlLCBhbmQgYXNzaXN0YW50IHNwYXJrLjwvZGVzYz48cmVjdCB4PSIyIiB5PSIyIiB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHJ4PSIxMiIgZmlsbD0iIzE0MWIzMCIgc3Ryb2tlPSIjOWVjYmZmIiBzdHJva2Utd2lkdGg9IjMiLz48cmVjdCB4PSIxMyIgeT0iMTQiIHdpZHRoPSIyNiIgaGVpZ2h0PSIzNiIgcng9IjQiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2U4ZWVmYyIgc3Ryb2tlLXdpZHRoPSIzIi8+PGNpcmNsZSBjeD0iMjYiIGN5PSIyMiIgcj0iMi41IiBmaWxsPSIjN2VlMmE4Ii8+PHBhdGggZD0iTTE5IDQyaDE0IiBzdHJva2U9IiNlOGVlZmMiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PGNpcmNsZSBjeD0iNDgiIGN5PSIyNCIgcj0iNiIgZmlsbD0iIzllY2JmZiIvPjxwYXRoIGQ9Ik0zOSAyNGgzIiBzdHJva2U9IiM5ZWNiZmYiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTQ4IDQ2bDIuNCA1LjEgNS42LjgtNCA0IC45IDUuNi00LjktMi42LTQuOSAyLjYuOS01LjYtNC00IDUuNi0uOHoiIGZpbGw9IiNmZmQ0NzkiLz48L3N2Zz4=" alt="AGY Host Assistant logo" width="28" height="28"><h1>Integrations</h1><nav aria-label="Primary"><a href="/chat">Chat</a> <a href="/integrations">Integrations</a> <a href="/approvals">Approvals</a> <a href="/report">Report</a> <a href="/settings">Settings</a> <a href="/mesh">Mesh</a> <a href="/doctor">Doctor</a></nav></header>
+<main id="integrations-page" aria-labelledby="integrations-heading">
+<h2 id="integrations-heading">Local services</h2>
+<p id="integrations-summary" aria-live="polite">Loading service status…</p>
+<div class="report-toolbar">
+<button type="button" id="integrations-refresh" aria-label="Refresh integration capabilities">Refresh capabilities</button>
+<button type="button" id="integrations-reload" aria-label="Reload discovered services">Reload services</button>
+</div>
+<p id="integrations-feedback" class="muted" role="status" aria-live="polite"></p>
+<div id="service-cards" role="list" aria-label="Integration service cards"></div>
+<section aria-labelledby="integrations-taskos-heading">
+<h2 id="integrations-taskos-heading">TaskOS</h2>
+<dl class="settings-facts" id="taskos-facts" aria-label="TaskOS status"></dl>
+</section>
+<section aria-labelledby="integrations-observatory-heading">
+<h2 id="integrations-observatory-heading">Observatory</h2>
+<p class="muted">Start Observatory is a local-only informational action. It does not launch or mutate any service; it only records a local audit entry.</p>
+<div class="report-toolbar">
+<button type="button" id="observatory-start" aria-label="Start Observatory">Start Observatory</button>
+</div>
+<p id="observatory-feedback" class="muted" role="status" aria-live="polite"></p>
+<dialog id="observatory-modal" aria-labelledby="observatory-modal-title">
+<h3 id="observatory-modal-title">Consent required</h3>
+<p>Starting Observatory only records a local audit entry. No service is started or changed. Continue?</p>
+<div class="report-toolbar">
+<button type="button" id="observatory-confirm">Confirm</button>
+<button type="button" id="observatory-cancel">Cancel</button>
+</div>
+</dialog>
+</section>
+<section aria-labelledby="integrations-warnings-heading">
+<h2 id="integrations-warnings-heading">Warnings</h2>
+<ul id="integrations-warnings" aria-label="Integration warnings"></ul>
+</section>
+</main>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
