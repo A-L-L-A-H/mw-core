@@ -11,6 +11,8 @@ services:
       - DOODLEBOOK_SSH_ADDR=0.0.0.0:2222
       - OIDC_ISSUER=${OIDC_ISSUER:-https://doodlebook.apps.e-isp.id}
       - OIDC_AUDIENCE=${OIDC_AUDIENCE:-mw-identity}
+      - DOODLEBOOK_VAULT_ADMIN_TOKEN=${DOODLEBOOK_VAULT_ADMIN_TOKEN:-}
+      - DOODLEBOOK_AGENT_TOKEN=${DOODLEBOOK_AGENT_TOKEN:-}
     read_only: true
     tmpfs:
       - /tmp
