@@ -91,6 +91,6 @@ func TestAgentLeasesProofGateBrainAndMCP(t *testing.T) {
 		},
 		TestAppFactory:  setupMigratedTestApp,
 		ExpectedStatus:  200,
-		ExpectedContent: []string{`"tasks_claim"`, `"tasks_complete"`, `"ai_router_status"`},
+		ExpectedContent: []string{`"tasks_claim"`, `"tasks_complete"`},
 	}).Test(t)
 }

@@ -38,65 +38,18 @@ func getRouterEngine(app core.App) *aiRouterEngine {
 	return actual.(*aiRouterEngine)
 }
 
-// AIRouter registers OpenAI-compatible /healthz, /v1/models, /v1/chat/completions, and /v1/router/status.
+// AIRouter is intentionally not registered by doodlebook.go: the embedded AI
+// router HTTP API is retired. Helper functions remain for workflow/MCP callers.
 func AIRouter(app core.App) {
 	getRouterEngine(app)
-
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		se.Router.GET("/healthz", func(e *core.RequestEvent) error {
-			return e.JSON(http.StatusOK, map[string]any{"ok": true, "service": "doodlebook"})
-		})
-
-		se.Router.GET("/v1/models", func(e *core.RequestEvent) error {
-			if !isAIRouterAuthorized(e) {
-				return e.JSON(http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
-			}
-			providers, routes, _ := loadAIRouterConfig(e.App)
-			data := make([]map[string]any, 0)
-			for alias := range routes {
-				data = append(data, map[string]any{"id": alias, "object": "model", "owned_by": "doodlebook"})
-			}
-			for _, p := range providers {
-				if !p.Enabled {
-					continue
-				}
-				for _, m := range p.Models {
-					data = append(data, map[string]any{"id": p.Slug + "/" + m, "object": "model", "owned_by": p.Slug})
-				}
-			}
-			return e.JSON(http.StatusOK, map[string]any{"object": "list", "data": data})
-		})
-
-		se.Router.GET("/v1/router/status", func(e *core.RequestEvent) error {
-			if !isAIRouterAuthorized(e) {
-				return e.JSON(http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
-			}
-			return e.JSON(http.StatusOK, BuildAIRouterStatus(e.App))
-		})
-
-		se.Router.POST("/v1/chat/completions", func(e *core.RequestEvent) error {
-			if !isAIRouterAuthorized(e) {
-				return e.JSON(http.StatusUnauthorized, map[string]any{"error": "unauthorized"})
-			}
-			var req aiChatRequest
-			if err := e.BindBody(&req); err != nil {
-				return e.JSON(http.StatusBadRequest, map[string]any{"error": "invalid JSON request"})
-			}
-			if req.Model == "" || len(req.Messages) == 0 {
-				return e.JSON(http.StatusBadRequest, map[string]any{"error": "model and messages[] are required"})
-			}
-			if req.Stream {
-				return handleChatStream(e, req)
-			}
-			out, status, err := executeChatCompletion(e.App, req)
-			if err != nil {
-				return e.JSON(status, map[string]any{"error": map[string]any{"message": err.Error()}})
-			}
-			return e.JSON(http.StatusOK, out)
-		})
-
-		registerAIRouterAdminRoutes(se.Router)
-
+		handler := func(e *core.RequestEvent) error {
+			return e.JSON(http.StatusGone, map[string]any{"error": "AI router removed; use the external CALO engine", "status": 410})
+		}
+		for _, path := range []string{"/healthz", "/v1/models", "/v1/router/status", "/v1/chat/completions"} {
+			se.Router.GET(path, handler)
+		}
+		se.Router.POST("/v1/chat/completions", handler)
 		return se.Next()
 	})
 }

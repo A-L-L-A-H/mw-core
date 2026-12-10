@@ -99,7 +99,6 @@ func bindAppHooks(app core.App) {
 	hooks.Workflows(app)
 	hooks.Reviews(app)
 	hooks.Vault(app)
-	hooks.AIRouter(app)
 	hooks.AgentLeases(app)
 	hooks.PlanSync(app)
 	hooks.PlanRecords(app)
