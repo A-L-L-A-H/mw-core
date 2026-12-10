@@ -183,6 +183,44 @@ func ImportPlanBundle(app core.App, root string, planID string) (ImportResult, e
 	return result, nil
 }
 
+// ImportPlanInline projects an inline manifest and task list into the `tasks`
+// collection without reading `.plan/<planID>/manifest.json` from disk.
+func ImportPlanInline(app core.App, planID string, manifest *planBundleManifest, tasks []planBundleTask) (ImportResult, error) {
+	result := ImportResult{Errors: []string{}, Stale: []string{}}
+
+	planID = strings.TrimSpace(planID)
+	result.PlanID = planID
+	if planID == "" {
+		return result, errors.New("planId is required")
+	}
+	if !planIDPattern.MatchString(planID) {
+		return result, fmt.Errorf("invalid planId %q: expected lowercase letters, digits, '-' or '_'", planID)
+	}
+	if manifest == nil {
+		manifest = &planBundleManifest{PlanID: planID}
+	} else if strings.TrimSpace(manifest.PlanID) == "" {
+		manifest.PlanID = planID
+	}
+
+	entries := make([]planBundleEntry, 0, len(tasks))
+	for _, task := range tasks {
+		if strings.TrimSpace(task.URN) == "" {
+			result.Errors = append(result.Errors, "inline task without urn")
+			continue
+		}
+		entries = append(entries, planBundleEntry{waveID: "", task: task})
+	}
+
+	err := app.RunInTransaction(func(txApp core.App) error {
+		return importPlanEntries(txApp, planID, manifest, entries, &result)
+	})
+	if err != nil {
+		result.Errors = append(result.Errors, err.Error())
+		return result, err
+	}
+	return result, nil
+}
+
 func importPlanEntries(txApp core.App, planID string, manifest *planBundleManifest, entries []planBundleEntry, result *ImportResult) error {
 	project, err := ensurePlanProject(txApp, planID, manifest)
 	if err != nil {
@@ -743,7 +781,11 @@ func PlanSync(app core.App) {
 			}
 
 			var body struct {
-				PlanID string `json:"planId"`
+				PlanID   string              `json:"planId"`
+				Manifest *planBundleManifest `json:"manifest"`
+				Tasks    []planBundleTask    `json:"tasks"`
+				Title    string              `json:"title"`
+				Project  string              `json:"project"`
 			}
 			if err := e.BindBody(&body); err != nil {
 				return e.BadRequestError("planId is required", err)
@@ -752,7 +794,25 @@ func PlanSync(app core.App) {
 				return e.BadRequestError("planId is required", nil)
 			}
 
-			result, err := ImportPlanBundle(e.App, PlanRoot(), body.PlanID)
+			var (
+				result ImportResult
+				err    error
+			)
+			if body.Manifest != nil || body.Tasks != nil {
+				manifest := body.Manifest
+				if manifest == nil {
+					manifest = &planBundleManifest{}
+				}
+				if strings.TrimSpace(body.Title) != "" && strings.TrimSpace(manifest.Title) == "" {
+					manifest.Title = strings.TrimSpace(body.Title)
+				}
+				if strings.TrimSpace(body.Project) != "" && strings.TrimSpace(manifest.Projections.TaskosProject) == "" {
+					manifest.Projections.TaskosProject = strings.TrimSpace(body.Project)
+				}
+				result, err = ImportPlanInline(e.App, body.PlanID, manifest, body.Tasks)
+			} else {
+				result, err = ImportPlanBundle(e.App, PlanRoot(), body.PlanID)
+			}
 			if err != nil {
 				status := http.StatusBadRequest
 				if errors.Is(err, fs.ErrNotExist) {
