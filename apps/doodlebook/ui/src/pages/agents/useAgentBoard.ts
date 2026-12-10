@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiSend, pb } from "../../lib/pb";
+import type { TaskScope } from "../../lib/types";
 
 export interface AgentTask {
     readonly id: string;
@@ -13,6 +14,10 @@ export interface AgentTask {
     readonly proofHash?: string;
     readonly planId?: string;
     readonly attempts?: number;
+    readonly scope?: TaskScope;
+    readonly organization?: string;
+    readonly project?: string;
+    readonly repository?: string;
 }
 
 export interface AgentEvent {
@@ -74,7 +79,7 @@ async function readList<T>(path: string, key: string): Promise<readonly T[]> {
  * four collections the room renders; every event coalesces into a single
  * refetch so a burst of writes cannot flood the API.
  */
-export function useAgentBoard(projectId: string | undefined): AgentBoard {
+export function useAgentBoard(projectId: string | undefined, organizationId?: string): AgentBoard {
     const [tasks, setTasks] = useState<readonly AgentTask[]>([]);
     const [events, setEvents] = useState<readonly AgentEvent[]>([]);
     const [proofs, setProofs] = useState<readonly TaskProof[]>([]);
@@ -83,18 +88,20 @@ export function useAgentBoard(projectId: string | undefined): AgentBoard {
 
     const reload = useCallback(async () => {
         if (!projectId) return;
-        const project = `project=${encodeURIComponent(projectId)}`;
         const [board, ev, pr, rv] = await Promise.all([
-            readList<AgentTask>(`/api/agents/board?${project}`, "tasks"),
+            readList<AgentTask>("/api/agents/board", "tasks"),
             readList<AgentEvent>("/api/agents/events", "events"),
             readList<TaskProof>("/api/agents/proofs", "proofs"),
             readList<TaskReview>("/api/agents/reviews", "reviews"),
         ]);
-        setTasks(board);
+        // The room is workspace-scoped: keep this workspace's tasks plus the
+        // organization tickets that belong to no workspace.
+        setTasks(board.filter((t) =>
+            t.project === projectId || (t.scope === "organization" && t.organization === organizationId)));
         setEvents(ev);
         setProofs(pr);
         setReviews(rv);
-    }, [projectId]);
+    }, [projectId, organizationId]);
 
     useEffect(() => {
         void reload();

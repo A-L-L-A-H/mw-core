@@ -4,6 +4,7 @@ import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@moonwitness/ui/components/card";
 import { Input } from "@moonwitness/ui/components/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@moonwitness/ui/components/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@moonwitness/ui/components/tabs";
 import { useApp } from "../context/AppContext";
 import { apiSend } from "../lib/pb";
@@ -17,6 +18,9 @@ import { useAgentBoard, type AgentTask } from "./agents/useAgentBoard";
 import { useWorkspaceOrg } from "./agents/useWorkspaceOrg";
 import { TicketComposer } from "./agents/ticketComposer";
 import { WorkOrderDrawer, type ProofDraft } from "./agents/workOrderDrawer";
+
+const SCOPES = ["all", "organization", "workspace", "repository"] as const;
+type ScopeFilter = typeof SCOPES[number];
 
 function criteriaLines(raw: string): Array<{ criterion: string; satisfied: boolean }> {
     return raw.split("\n").map((s) => s.trim()).filter(Boolean)
@@ -39,10 +43,16 @@ export function AgentsPage() {
 
     const [agentName, setAgentName] = useState("agent-alpha");
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const board = useAgentBoard(activeProject?.id);
+        const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
     const orgId = useWorkspaceOrg(activeProject?.id);
+        const board = useAgentBoard(activeProject?.id, orgId);
 
     const selected: AgentTask | null = board.tasks.find((t) => t.id === selectedId) ?? null;
+
+        const filteredTasks = board.tasks.filter((task) => {
+            if (scopeFilter === "all") return true;
+            return task.scope === scopeFilter;
+        });
 
     async function claimTask(taskId: string) {
         try {
@@ -117,6 +127,17 @@ export function AgentsPage() {
                         notifyError={notifyError}
                     />
                     <Input size="sm" value={agentName} onChange={(e) => setAgentName(e.target.value)} placeholder="Agent ID" />
+                        <Select value={scopeFilter} onValueChange={(v) => setScopeFilter(v as ScopeFilter)}>
+                            <SelectTrigger className="w-[160px]">
+                                <SelectValue placeholder="Scope" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All</SelectItem>
+                                <SelectItem value="organization">Organization</SelectItem>
+                                <SelectItem value="workspace">Workspace</SelectItem>
+                                <SelectItem value="repository">Repository</SelectItem>
+                            </SelectContent>
+                        </Select>
                     <Button size="sm" variant="outline" onClick={() => void board.reload()}>Refresh</Button>
                 </div>
             </div>
@@ -154,7 +175,7 @@ export function AgentsPage() {
                         onProof={submitProof}
                     />
                     <div className="db-grid-2">
-                        {board.tasks.map((task) => (
+                                        {filteredTasks.map((task) => (
                             <Card key={task.id} padding="sm" style={{ cursor: "pointer" }} onClick={() => setSelectedId(task.id)}>
                                 <CardHeader>
                                     <div className="db-row">

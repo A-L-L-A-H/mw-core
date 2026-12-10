@@ -123,9 +123,14 @@ export interface CommentRecord {
     readonly expand?: { readonly author?: UserRecord };
 }
 
+export type TaskScope = "organization" | "workspace" | "repository";
+
 export interface TaskRecord {
     readonly id: string;
-    readonly project: string;
+    readonly project?: string;
+    readonly organization?: string;
+    readonly repository?: string;
+    readonly scope?: TaskScope;
     readonly title: string;
     readonly content?: string;
     readonly type: "task" | "ticket" | "bug" | "feature";

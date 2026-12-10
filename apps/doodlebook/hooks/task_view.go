@@ -16,5 +16,7 @@ func taskBoardView(r *core.Record, globs, deps []string) map[string]any {
 		"ownerGlobs": globs, "dependsOn": deps,
 		"leasedBy": r.GetString("leasedBy"), "leaseExpiresAt": r.GetString("leaseExpiresAt"),
 		"proofHash": r.GetString("proofHash"), "commitRef": r.GetString("commitRef"),
+		"scope": r.GetString("scope"), "organization": r.GetString("organization"),
+		"project": r.GetString("project"), "repository": r.GetString("repository"),
 	}
 }

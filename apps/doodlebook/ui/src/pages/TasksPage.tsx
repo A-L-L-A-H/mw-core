@@ -3,12 +3,16 @@ import { Badge } from "@moonwitness/ui/components/badge";
 import { Button } from "@moonwitness/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@moonwitness/ui/components/card";
 import { Input } from "@moonwitness/ui/components/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@moonwitness/ui/components/select";
 import { Textarea } from "@moonwitness/ui/components/textarea";
 import { useApp } from "../context/AppContext";
 import { pb } from "../lib/pb";
 import type { CommentRecord, TaskRecord } from "../lib/types";
+import { useWorkspaceOrg } from "./agents/useWorkspaceOrg";
 
 const STATUSES: readonly TaskRecord["status"][] = ["backlog", "todo", "in_progress", "review", "done"];
+const SCOPES = ["all", "organization", "workspace", "repository"] as const;
+type ScopeFilter = typeof SCOPES[number];
 
 export function TasksPage() {
     const { activeProject, user, isMaintainer, notify, notifyError } = useApp();
@@ -22,13 +26,19 @@ export function TasksPage() {
     const [wave, setWave] = useState("W1");
     const [globs, setGlobs] = useState("");
     const [priority, setPriority] = useState<TaskRecord["priority"]>("medium");
+    const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
+    const orgId = useWorkspaceOrg(activeProject?.id);
 
     async function loadTasks() {
         if (!activeProject) return;
         try {
+            // Organization tickets carry no workspace, so the list has to ask for
+            // both or the org scope chip would always be empty.
             const list = await pb.collection("tasks").getFullList<TaskRecord>({
                 sort: "-created",
-                filter: pb.filter("project={:p}", { p: activeProject.id }),
+                filter: orgId
+                    ? pb.filter("project={:p} || organization={:o}", { p: activeProject.id, o: orgId })
+                    : pb.filter("project={:p}", { p: activeProject.id }),
             });
             setTasks(list);
         } catch (err) {
@@ -38,7 +48,7 @@ export function TasksPage() {
 
     useEffect(() => {
         void loadTasks();
-    }, [activeProject?.id]);
+    }, [activeProject?.id, orgId]);
 
     async function createTask(e: FormEvent) {
         e.preventDefault();
@@ -99,6 +109,11 @@ export function TasksPage() {
         }
     }
 
+    const filteredTasks = tasks.filter((task) => {
+        if (scopeFilter === "all") return true;
+        return task.scope === scopeFilter;
+    });
+
     return (
         <div className="db-stack">
             <div className="db-between">
@@ -106,6 +121,19 @@ export function TasksPage() {
                     <h2 style={{ margin: 0 }}>Tasks &amp; Kanban</h2>
                     <Button size="xs" variant={view === "kanban" ? "default" : "outline"} onClick={() => setView("kanban")}>Kanban</Button>
                     <Button size="xs" variant={view === "list" ? "default" : "outline"} onClick={() => setView("list")}>List</Button>
+                </div>
+                <div className="db-row">
+                    <Select value={scopeFilter} onValueChange={(v) => setScopeFilter(v as ScopeFilter)}>
+                        <SelectTrigger className="w-[160px]">
+                            <SelectValue placeholder="Scope" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All</SelectItem>
+                            <SelectItem value="organization">Organization</SelectItem>
+                            <SelectItem value="workspace">Workspace</SelectItem>
+                            <SelectItem value="repository">Repository</SelectItem>
+                        </SelectContent>
+                    </Select>
                 </div>
                 {user && <Button size="sm" onClick={() => setShowNew((v) => !v)}>{showNew ? "Cancel" : "New Task"}</Button>}
             </div>
@@ -130,7 +158,7 @@ export function TasksPage() {
             {view === "kanban" ? (
                 <div className="db-kanban">
                     {STATUSES.map((colStatus) => {
-                        const colTasks = tasks.filter((t) => t.status === colStatus);
+                        const colTasks = filteredTasks.filter((t) => t.status === colStatus);
                         return (
                             <div key={colStatus} className="db-kanban-col">
                                 <div className="db-between">
@@ -168,7 +196,7 @@ export function TasksPage() {
                     <table className="db-table">
                         <thead><tr><th>ID</th><th>Title</th><th>Wave</th><th>Status</th><th>Lease / Proof</th></tr></thead>
                         <tbody>
-                            {tasks.map((task) => (
+                            {filteredTasks.map((task) => (
                                 <tr key={task.id} onClick={() => void openTaskDetail(task)} style={{ cursor: "pointer" }}>
                                     <td className="db-mono">{task.id}</td>
                                     <td>{task.title}</td>
